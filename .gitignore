@@ -1,0 +1,69 @@
+# ============================================================
+# Secrets, Credentials & Environment Config
+# ============================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.secret
+**/secrets/
+*credentials*
+
+# ============================================================
+# Private Runtime Databases
+# ============================================================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ============================================================
+# Private Logs & Network Packet Captures
+# ============================================================
+**/logs/
+*.log
+*.pcap
+*.pcapng
+*.cap
+
+# ============================================================
+# Generated Threat Reports (keep model_evaluation metrics)
+# ============================================================
+**/reports/report_*.md
+
+# ============================================================
+# Python Virtual Environments & Bytecode Caches
+# ============================================================
+venv/
+.venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# Node / Frontend Dependencies & Build Outputs
+# ============================================================
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# ============================================================
+# OS & IDE / Editor Private Files
+# ============================================================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.sw?
