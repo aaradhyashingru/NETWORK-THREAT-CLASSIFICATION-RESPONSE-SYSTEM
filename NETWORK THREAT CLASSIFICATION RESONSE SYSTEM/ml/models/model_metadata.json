@@ -1,0 +1,218 @@
+{
+  "normal": {
+    "algorithm": "Random Forest",
+    "target_class": "NORMAL",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          50012,
+          0
+        ],
+        [
+          0,
+          9988
+        ]
+      ]
+    }
+  },
+  "ddos": {
+    "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
+    "target_class": "DDOS",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          49969,
+          0
+        ],
+        [
+          0,
+          10031
+        ]
+      ]
+    }
+  },
+  "bruteforce": {
+    "algorithm": "Random Forest",
+    "target_class": "BRUTE_FORCE",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 0.9973087274125336,
+      "precision": 0.9973111794857081,
+      "recall": 0.9973087274125336,
+      "f1": 0.9973046931565589,
+      "confusion_matrix": [
+        [
+          2008,
+          1
+        ],
+        [
+          6,
+          586
+        ]
+      ]
+    }
+  },
+  "syn_flood": {
+    "algorithm": "Logistic Regression",
+    "target_class": "SYN_FLOOD",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          50035,
+          0
+        ],
+        [
+          0,
+          9965
+        ]
+      ]
+    }
+  },
+  "icmp_flood": {
+    "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
+    "target_class": "ICMP_FLOOD",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          50015,
+          0
+        ],
+        [
+          0,
+          9985
+        ]
+      ]
+    }
+  },
+  "port_scan": {
+    "algorithm": "Random Forest",
+    "target_class": "PORT_SCAN",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          49902,
+          0
+        ],
+        [
+          0,
+          10098
+        ]
+      ]
+    }
+  },
+  "multiclass": {
+    "algorithm": "Random Forest",
+    "target_class": "MULTICLASS_ALL",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 0.9992595335061089,
+      "precision": 0.9992594544858301,
+      "recall": 0.9992595335061089,
+      "f1": 0.999259089975479,
+      "confusion_matrix": [
+        [
+          589,
+          0,
+          0,
+          3,
+          0,
+          0
+        ],
+        [
+          0,
+          974,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          596,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          2022,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          587,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          630
+        ]
+      ],
+      "classes": [
+        "BRUTE_FORCE",
+        "DDOS",
+        "ICMP_FLOOD",
+        "NORMAL",
+        "PORT_SCAN",
+        "SYN_FLOOD"
+      ]
+    }
+  },
+  "brute_force": {
+    "algorithm": "Random Forest",
+    "target_class": "BRUTE_FORCE",
+    "dataset": "CSE-CIC-IDS2018",
+    "metrics": {
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "confusion_matrix": [
+        [
+          50067,
+          0
+        ],
+        [
+          0,
+          9933
+        ]
+      ]
+    }
+  }
+}

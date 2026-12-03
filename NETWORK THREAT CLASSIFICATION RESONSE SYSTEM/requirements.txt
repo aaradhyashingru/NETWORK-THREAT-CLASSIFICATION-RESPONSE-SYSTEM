@@ -1,0 +1,9 @@
+flask
+scapy
+scikit-learn
+pandas
+numpy
+joblib
+apscheduler
+python-dotenv
+requests
