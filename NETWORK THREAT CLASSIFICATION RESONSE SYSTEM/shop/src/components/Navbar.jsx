@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useFetch } from '../hooks/useFetch.js'
+
+function formatMoney(n) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0)
+}
 
 export default function Navbar() {
   const [query, setQuery] = useState('')
@@ -16,8 +20,12 @@ export default function Navbar() {
 
   useEffect(() => {
     const bump = () => setRefreshTick((n) => n + 1)
+    window.addEventListener('vault-updated', bump)
     window.addEventListener('cart-updated', bump)
-    return () => window.removeEventListener('cart-updated', bump)
+    return () => {
+      window.removeEventListener('vault-updated', bump)
+      window.removeEventListener('cart-updated', bump)
+    }
   }, [])
 
   function handleSearch(e) {
@@ -29,7 +37,7 @@ export default function Navbar() {
     try {
       await api.logout()
     } finally {
-      setRefreshTick((n) => n + 1)
+      window.dispatchEvent(new Event('vault-updated'))
       navigate('/')
     }
   }
@@ -40,13 +48,14 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-inner">
         <Link to="/" className="brand">
-          🛍️ ShopNest
+          <span className="brand-mark">VB</span>
+          <span>VaultBank</span>
         </Link>
 
         <form className="search-form" onSubmit={handleSearch}>
           <input
             type="search"
-            placeholder="Search products…"
+            placeholder="Search transactions, refs, merchants…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -54,21 +63,30 @@ export default function Navbar() {
         </form>
 
         <nav className="navbar-links">
-          <span className={`status-dot ${online ? 'online' : 'offline'}`} title={online ? 'Online' : 'Degraded'}>
-            {online ? '🟢 Online' : '🔴 Degraded'}
+          <span
+            className={`status-dot ${online ? 'online' : 'offline'}`}
+            title={online ? 'Core banking online' : 'Core banking degraded'}
+          >
+            {online ? 'Core Online' : 'Degraded'}
           </span>
-          <Link to="/cart">
-            🛒 Cart{session?.cart_count ? <span className="badge">{session.cart_count}</span> : null}
-          </Link>
+
+          <NavLink to="/" end>Overview</NavLink>
+          <NavLink to="/transfer">Transfer</NavLink>
+          <NavLink to="/search">Ledger</NavLink>
+
           {session?.user ? (
             <>
-              <span>Welcome, {session.user}</span>
+              <span className="nav-user-pill tabular">
+                {session.user} · {formatMoney(session.total_balance)}
+              </span>
               <button className="link-button" onClick={handleLogout}>
-                Logout
+                Sign out
               </button>
             </>
           ) : (
-            <Link to="/login">Login</Link>
+            <NavLink to="/login" className="btn-primary" style={{ padding: '7px 14px', color: '#03150e' }}>
+              Sign in
+            </NavLink>
           )}
         </nav>
       </div>

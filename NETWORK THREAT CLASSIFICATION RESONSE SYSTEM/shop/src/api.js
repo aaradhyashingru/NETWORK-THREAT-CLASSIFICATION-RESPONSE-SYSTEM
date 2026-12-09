@@ -1,4 +1,4 @@
-// Thin fetch wrapper for the ShopNest Flask API. Relative paths go
+// Thin fetch wrapper for the VaultBank Flask API. Relative paths go
 // through Vite's dev-server proxy (see vite.config.js) to
 // http://127.0.0.1:5000, so the session cookie behaves as same-origin.
 
@@ -27,12 +27,25 @@ async function request(path, { method = 'GET', form, signal } = {}) {
 }
 
 export const api = {
-  products: (signal) => request('/api/products', { signal }),
-  searchProducts: (q, signal) => request(`/api/products/search?q=${encodeURIComponent(q)}`, { signal }),
+  overview: (signal) => request('/api/overview', { signal }),
+  accounts: (signal) => request('/api/accounts', { signal }),
+  transactions: (limit = 50, signal) => request(`/api/transactions?limit=${limit}`, { signal }),
+  searchTransactions: (q, signal) =>
+    request(`/api/transactions/search?q=${encodeURIComponent(q)}`, { signal }),
+  transfer: ({ from_account_id, recipient, amount, note, category }) =>
+    request('/api/transfers', {
+      method: 'POST',
+      form: { from_account_id, recipient, amount, note, category },
+    }),
+
+  // Auth & session
   session: (signal) => request('/api/session', { signal }),
-  login: (username, password) => request('/api/login', { method: 'POST', form: { username, password } }),
+  login: (username, password) =>
+    request('/api/login', { method: 'POST', form: { username, password } }),
   logout: () => request('/api/logout', { method: 'POST' }),
-  cart: (signal) => request('/api/cart', { signal }),
-  cartAdd: (id) => request(`/api/cart/add/${id}`, { method: 'POST' }),
-  checkout: () => request('/api/cart/checkout', { method: 'POST' }),
+
+  // Legacy / simulator-compatible endpoints
+  products: (signal) => request('/api/products', { signal }),
+  searchProducts: (q, signal) =>
+    request(`/api/products/search?q=${encodeURIComponent(q)}`, { signal }),
 }
