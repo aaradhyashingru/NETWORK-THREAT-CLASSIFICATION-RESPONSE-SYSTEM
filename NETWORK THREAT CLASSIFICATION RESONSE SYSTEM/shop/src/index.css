@@ -1,22 +1,17 @@
 :root {
-  --bg: #070b14;
-  --bg-elevated: #0d1424;
-  --surface: #11192c;
-  --surface-hover: #162038;
-  --border: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.24);
-  --text: #f1f5f9;
-  --text-dim: #94a3b8;
-  --text-muted: #64748b;
-  --primary: #10b981;
-  --primary-dark: #059669;
-  --accent: #38bdf8;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #ef4444;
+  --bg: #f7f8fb;
+  --surface: #ffffff;
+  --border: #e5e7eb;
+  --text: #1f2430;
+  --text-dim: #6b7280;
+  --primary: #4f46e5;
+  --primary-dark: #4338ca;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
 
-  color-scheme: dark;
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -31,11 +26,7 @@ html, body, #root {
 }
 
 body {
-  background:
-    radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 36%),
-    radial-gradient(circle at 85% 0%, rgba(56, 189, 248, 0.08), transparent 34%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
 }
 
 a {
@@ -48,14 +39,7 @@ button {
   cursor: pointer;
 }
 
-input, select {
-  font-family: inherit;
-}
-
-.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
+img {
+  max-width: 100%;
+  display: block;
 }

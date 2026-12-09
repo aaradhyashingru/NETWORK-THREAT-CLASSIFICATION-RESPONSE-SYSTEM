@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
-import SpotlightCard from '../components/SpotlightCard.jsx'
-import DecryptedText from '../components/DecryptedText.jsx'
-import StarBorder from '../components/StarBorder.jsx'
 
 export default function Login() {
   const [username, setUsername] = useState('')
@@ -19,7 +16,7 @@ export default function Login() {
     setError(null)
     try {
       await api.login(username, password)
-      window.dispatchEvent(new Event('vault-updated'))
+      window.dispatchEvent(new Event('cart-updated')) // also refreshes Navbar's session/user
       navigate('/')
     } catch (err) {
       if (err.status === 401) {
@@ -28,35 +25,17 @@ export default function Login() {
       } else if (err.status === 403) {
         setError('Your IP has been blocked by NetGuard due to suspicious activity.')
       } else {
-        setError('VaultBank core is temporarily unreachable. Please try again in a moment.')
+        setError('ShopNest is temporarily unreachable. Please try again in a moment.')
       }
     } finally {
       setSubmitting(false)
     }
   }
 
-  function fillDemo() {
-    setUsername('admin')
-    setPassword('admin123')
-  }
-
   return (
-    <div className="page-narrow">
-      <SpotlightCard
-        theme="dark"
-        spotlightColor="#10b981"
-        intensity={0.18}
-        borderGlow={0.7}
-        className="vault-card"
-      >
-        <div className="hero-eyebrow" style={{ marginBottom: '10px' }}>
-          <DecryptedText text="VAULTBANK AUTHENTICATION GATEWAY" animateOn="view" speed={30} />
-        </div>
-
-        <h2 style={{ margin: '0 0 6px', fontSize: '1.45rem' }}>Sign in to your vault</h2>
-        <p style={{ margin: '0 0 20px', color: 'var(--text-dim)', fontSize: '0.88rem' }}>
-          Access checking balances, wire transfers, and audited transaction ledgers.
-        </p>
+    <div className="page page-narrow">
+      <div className="auth-card">
+        <h2>Login</h2>
 
         {failedAttempts > 0 && (
           <div className="alert alert-warning">
@@ -67,12 +46,11 @@ export default function Login() {
 
         {error && <div className="alert alert-danger">{error}</div>}
 
-        <form className="vault-form" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
           <label>
             Username
             <input
               type="text"
-              placeholder="e.g. admin"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="off"
@@ -82,36 +60,16 @@ export default function Login() {
             Password
             <input
               type="password"
-              placeholder="Enter vault passphrase"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="off"
             />
           </label>
-
-          <div style={{ marginTop: '18px' }}>
-            <StarBorder
-              as="button"
-              type="submit"
-              disabled={submitting}
-              theme="dark"
-              color="#10b981"
-              style={{ width: '100%' }}
-            >
-              {submitting ? 'Verifying credentials…' : 'Sign in securely'}
-            </StarBorder>
-          </div>
-        </form>
-
-        <div className="demo-box">
-          <span>
-            Demo account: <strong className="mono">admin</strong> / <strong className="mono">admin123</strong>
-          </span>
-          <button type="button" className="chip-btn" onClick={fillDemo}>
-            Autofill
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Logging in…' : 'Log in'}
           </button>
-        </div>
-      </SpotlightCard>
+        </form>
+      </div>
     </div>
   )
 }

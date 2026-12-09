@@ -47,13 +47,10 @@ _login_attempts = defaultdict(list)
 _request_history = defaultdict(list)
 
 # Which request params to inspect for injection payloads, per endpoint --
-# covers both legacy ShopNest routes (used by sql_injection.py) and VaultBank's
-# transaction search and fund transfer inputs.
+# both ShopNest inputs a real attacker would try this against.
 _SQLI_WATCHED_PATHS = {
     "/api/login": ["username", "password"],
     "/api/products/search": ["q"],
-    "/api/transactions/search": ["q"],
-    "/api/transfers": ["recipient", "note"],
 }
 
 _login_bundle = None

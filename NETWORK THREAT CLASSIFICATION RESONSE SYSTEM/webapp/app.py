@@ -1,13 +1,22 @@
-"""VaultBank -- the NetGuard victim digital banking app, backend API.
+"""ShopNest -- the NetGuard victim e-commerce site, backend API.
 
-Provides realistic banking endpoints (login, account balances, fund transfers,
-transaction search, public bank status/services) while preserving ShopNest's
-legacy /api/products* routes so every NetGuard sensor and attack simulator
-works without modification.
+Real-looking storefront (catalog, search, cart) with a login deliberately
+brute-forceable so the login-behavior ML engine has real attack traffic
+to detect. Every request is logged to logs/access.log for the sensors,
+and blocked IPs get a 403 via the before_request hook below -- these two
+hooks are the entire detection pipeline's data source, so their logic
+must never change even though the routes below now return JSON instead
+of rendered HTML (the actual UI lives in shop/, a separate React app).
 
-Every request is logged to logs/access.log for the sensors, and blocked IPs
-get dropped at the TCP layer (BlockingRequestHandler) or rejected with 403
-via the before_request hook.
+Blocked IPs are rejected at the TCP layer (BlockingRequestHandler below),
+before Flask/WSGI ever parses a request -- not just with a 403 from
+inside the app. That matters on Windows: the OS firewall does not filter
+loopback-to-loopback traffic (127.0.0.1 <-> 127.0.0.2 included) no matter
+what rule is configured, so this is the only layer in this project that
+can actually stop a blocked local attacker's traffic from reaching
+ShopNest's own request handling and dragging down real traffic behind it.
+Runs threaded so legitimate requests are never queued behind attack
+traffic either way.
 
 Run with:  python -m webapp.app
 """
@@ -87,94 +96,6 @@ def cors_preflight(_unused):
     return "", 204
 
 
-@app.route("/api/overview")
-def api_overview():
-    user = session.get("user")
-    services = [_row(p) for p in store.all_products()]
-    if not user:
-        return jsonify({
-            "bank_name": "VaultBank",
-            "authenticated": False,
-            "services": services,
-            "accounts": [],
-            "total_balance": 0.0,
-            "recent_transactions": [],
-        })
-
-    accounts = [_row(a) for a in store.get_accounts(user)]
-    total_balance = round(sum(a["balance"] for a in accounts), 2)
-    recent_transactions = [_row(t) for t in store.get_transactions(user, limit=6)]
-    return jsonify({
-        "bank_name": "VaultBank",
-        "authenticated": True,
-        "user": user,
-        "services": services,
-        "accounts": accounts,
-        "total_balance": total_balance,
-        "recent_transactions": recent_transactions,
-    })
-
-
-@app.route("/api/accounts")
-def api_accounts():
-    user = session.get("user")
-    if not user:
-        return jsonify({"error": "Authentication required."}), 401
-    accounts = [_row(a) for a in store.get_accounts(user)]
-    total_balance = round(sum(a["balance"] for a in accounts), 2)
-    return jsonify({"accounts": accounts, "total_balance": total_balance})
-
-
-@app.route("/api/transactions")
-def api_transactions():
-    user = session.get("user")
-    if not user:
-        return jsonify({"error": "Authentication required."}), 401
-    limit = request.args.get("limit", 50, type=int)
-    return jsonify([_row(t) for t in store.get_transactions(user, limit=limit)])
-
-
-@app.route("/api/transactions/search")
-def api_transactions_search():
-    user = session.get("user")
-    if not user:
-        return jsonify({"error": "Authentication required."}), 401
-    q = request.args.get("q", "")
-    results = store.search_transactions(user, q) if q else store.get_transactions(user, limit=50)
-    return jsonify([_row(t) for t in results])
-
-
-@app.route("/api/transfers", methods=["POST"])
-def api_transfers():
-    user = session.get("user")
-    if not user:
-        return jsonify({"error": "Authentication required."}), 401
-
-    payload = request.get_json(silent=True) or request.form
-    try:
-        from_account_id = int(payload.get("from_account_id", 0))
-    except (TypeError, ValueError):
-        return jsonify({"ok": False, "error": "Invalid source account."}), 400
-
-    recipient = payload.get("recipient", "")
-    amount = payload.get("amount", 0)
-    note = payload.get("note", "")
-    category = payload.get("category", "Wire Transfer")
-
-    ok, result = store.transfer_funds(user, from_account_id, recipient, amount, note=note, category=category)
-    if not ok:
-        return jsonify({"ok": False, "error": result}), 400
-
-    accounts = [_row(a) for a in store.get_accounts(user)]
-    total_balance = round(sum(a["balance"] for a in accounts), 2)
-    return jsonify({
-        "ok": True,
-        "transaction": result,
-        "accounts": accounts,
-        "total_balance": total_balance,
-    })
-
-
 @app.route("/api/products")
 def api_products():
     return jsonify([_row(p) for p in store.all_products()])
@@ -189,16 +110,10 @@ def api_products_search():
 
 @app.route("/api/session")
 def api_session():
-    user = session.get("user")
-    total_balance = 0.0
-    if user:
-        accounts = store.get_accounts(user)
-        total_balance = round(sum(a["balance"] for a in accounts), 2)
     return jsonify({
-        "user": user,
+        "user": session.get("user"),
         "cart_count": len(session.get("cart", [])),
         "failed_attempts": session.get("failed_attempts", 0),
-        "total_balance": total_balance,
     })
 
 

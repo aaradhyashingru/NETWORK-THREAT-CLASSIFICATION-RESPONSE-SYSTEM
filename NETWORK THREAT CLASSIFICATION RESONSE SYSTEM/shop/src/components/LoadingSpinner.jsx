@@ -1,4 +1,4 @@
-export default function LoadingSpinner({ label = 'Loading VaultBank…' }) {
+export default function LoadingSpinner({ label = 'Loading…' }) {
   return (
     <div className="spinner-wrap">
       <div className="spinner" />
