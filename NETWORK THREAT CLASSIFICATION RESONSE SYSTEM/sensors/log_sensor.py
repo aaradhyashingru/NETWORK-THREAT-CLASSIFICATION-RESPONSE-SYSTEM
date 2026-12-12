@@ -47,11 +47,17 @@ _login_attempts = defaultdict(list)
 _request_history = defaultdict(list)
 
 # Which request params to inspect for injection payloads, per endpoint --
-# both ShopNest inputs a real attacker would try this against.
+# ShopNest inputs an attacker would try SQLi against (login, admin login,
+# registration, product search, user search, and product reviews).
 _SQLI_WATCHED_PATHS = {
     "/api/login": ["username", "password"],
+    "/api/admin/login": ["username", "password"],
+    "/api/register": ["username", "password", "email"],
     "/api/products/search": ["q"],
+    "/api/admin/users": ["q"],
 }
+
+_LOGIN_PATHS = {"/api/login", "/api/admin/login"}
 
 _login_bundle = None
 _flood_bundle = None
@@ -85,7 +91,7 @@ def _load_models():
 def _check_login_behavior(entry):
     if _login_bundle is None:
         return
-    if entry["path"] != "/api/login" or entry["method"] != "POST":
+    if entry["path"] not in _LOGIN_PATHS or entry["method"] != "POST":
         return
 
     ip = entry["ip"]
@@ -144,7 +150,10 @@ def _check_sql_injection(entry):
     if _sqli_bundle is None:
         return
 
-    keys = _SQLI_WATCHED_PATHS.get(entry["path"])
+    path = entry["path"]
+    keys = _SQLI_WATCHED_PATHS.get(path)
+    if not keys and path.startswith("/api/products/") and path.endswith("/reviews"):
+        keys = ["comment"]
     if not keys:
         return
 

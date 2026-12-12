@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 440" width="600" height="440">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0%" stop-color="#f0f9ff"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <rect width="600" height="440" fill="url(#bg)"/>
+  <ellipse cx="300" cy="378" rx="165" ry="20" fill="#0f172a" opacity="0.10"/>
+  
+  <defs>
+    <linearGradient id="denim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/><stop offset="55%" stop-color="#2563eb"/><stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="denimdark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e40af"/><stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <g filter="url(#shadow)">
+    <path d="M210 92 L120 156 L142 324 L190 324 L196 206 L196 356 L404 356 L404 206 L410 324 L458 324 L480 156 L390 92 L346 80 L300 120 L254 80 Z" fill="url(#denim)"/>
+    <path d="M254 80 L300 120 L346 80 L330 68 L300 94 L270 68 Z" fill="url(#denimdark)"/>
+    <line x1="300" y1="120" x2="300" y2="356" stroke="#1e3a8a" stroke-width="4"/>
+    <rect x="218" y="156" width="58" height="62" rx="4" fill="url(#denimdark)" opacity="0.7"/>
+    <rect x="324" y="156" width="58" height="62" rx="4" fill="url(#denimdark)" opacity="0.7"/>
+    <circle cx="300" cy="154" r="5" fill="#fbbf24"/>
+    <circle cx="300" cy="202" r="5" fill="#fbbf24"/>
+    <circle cx="300" cy="250" r="5" fill="#fbbf24"/>
+    <circle cx="300" cy="298" r="5" fill="#fbbf24"/>
+  </g>
+</svg>

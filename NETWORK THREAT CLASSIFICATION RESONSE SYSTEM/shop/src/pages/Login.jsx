@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 
 export default function Login() {
@@ -16,7 +16,8 @@ export default function Login() {
     setError(null)
     try {
       await api.login(username, password)
-      window.dispatchEvent(new Event('cart-updated')) // also refreshes Navbar's session/user
+      window.dispatchEvent(new Event('cart-updated'))
+      window.dispatchEvent(new Event('wishlist-updated'))
       navigate('/')
     } catch (err) {
       if (err.status === 401) {
@@ -36,6 +37,7 @@ export default function Login() {
     <div className="page page-narrow">
       <div className="auth-card">
         <h2>Login</h2>
+        <p className="auth-sub">Sign in to manage your wishlist, orders, and reviews.</p>
 
         {failedAttempts > 0 && (
           <div className="alert alert-warning">
@@ -69,6 +71,11 @@ export default function Login() {
             {submitting ? 'Logging in…' : 'Log in'}
           </button>
         </form>
+
+        <div className="auth-footer">
+          <span>New to ShopNest? <Link to="/register">Create an account</Link></span>
+          <span>Store staff? <Link to="/admin">Admin Login</Link></span>
+        </div>
       </div>
     </div>
   )

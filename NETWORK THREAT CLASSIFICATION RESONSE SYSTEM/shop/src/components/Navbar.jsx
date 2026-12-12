@@ -17,7 +17,11 @@ export default function Navbar() {
   useEffect(() => {
     const bump = () => setRefreshTick((n) => n + 1)
     window.addEventListener('cart-updated', bump)
-    return () => window.removeEventListener('cart-updated', bump)
+    window.addEventListener('wishlist-updated', bump)
+    return () => {
+      window.removeEventListener('cart-updated', bump)
+      window.removeEventListener('wishlist-updated', bump)
+    }
   }, [])
 
   function handleSearch(e) {
@@ -57,18 +61,28 @@ export default function Navbar() {
           <span className={`status-dot ${online ? 'online' : 'offline'}`} title={online ? 'Online' : 'Degraded'}>
             {online ? '🟢 Online' : '🔴 Degraded'}
           </span>
+          <Link to="/wishlist">
+            ♡ Wishlist{session?.wishlist_count ? <span className="badge badge-pink">{session.wishlist_count}</span> : null}
+          </Link>
+          <Link to="/orders">Orders</Link>
           <Link to="/cart">
             🛒 Cart{session?.cart_count ? <span className="badge">{session.cart_count}</span> : null}
           </Link>
+          <Link to="/admin" className={session?.role === 'admin' ? 'nav-admin-active' : ''}>
+            Admin
+          </Link>
           {session?.user ? (
             <>
-              <span>Welcome, {session.user}</span>
+              <span className="nav-user">Hi, {session.user}</span>
               <button className="link-button" onClick={handleLogout}>
                 Logout
               </button>
             </>
           ) : (
-            <Link to="/login">Login</Link>
+            <>
+              <Link to="/login">Login</Link>
+              <Link to="/register" className="nav-cta">Sign Up</Link>
+            </>
           )}
         </nav>
       </div>
