@@ -1,25 +1,23 @@
-"""Trains the HTTP-flood classifier (normal / ddos) -- NetGuard's
-log-based DDoS detector, one of two DDoS detection methods (the other is
-the packet-flow classifier in ml/train_model.py). Saves to
-ml/http_flood_model.joblib.
-
-Default: trains on ml/synthetic_http_flood_data.generate(). For higher
-fidelity, provide a real session-feature CSV with columns matching
-ml.http_flood_features.FEATURE_ORDER plus "label" and pass --csv.
+"""Trains the HTTP-flood classifier (normal / ddos) using a Gradient Boosted
+Ensemble and saves it to ml/http_flood_model.joblib.
 
 Run with:  python -m ml.train_http_flood_model [--csv real_sessions.csv]
 """
 import argparse
+import json
+import os
 
 import joblib
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report
 
 import config
 from ml.http_flood_features import FEATURE_ORDER
+from ml.model_factory import build_classifier
 from ml.synthetic_http_flood_data import generate
+
+METADATA_FILE = os.path.join("ml", "models", "model_metadata.json")
 
 
 def load_dataframe(csv_path=None):
@@ -41,13 +39,36 @@ def train(csv_path=None):
         X, y, test_size=0.2, random_state=42, stratify=y
     )
 
-    clf = RandomForestClassifier(n_estimators=150, max_depth=10, random_state=42)
+    clf, algo_name = build_classifier(kind="auto", multiclass=False)
     clf.fit(X_train, y_train)
 
-    print(classification_report(y_test, clf.predict(X_test)))
+    y_pred = clf.predict(X_test)
+    print(classification_report(y_test, y_pred))
 
-    joblib.dump({"model": clf, "feature_order": FEATURE_ORDER}, config.HTTP_FLOOD_MODEL_PATH)
+    joblib.dump({"model": clf, "feature_order": FEATURE_ORDER, "algorithm": algo_name}, config.HTTP_FLOOD_MODEL_PATH)
     print(f"Saved model to {config.HTTP_FLOOD_MODEL_PATH}")
+
+    os.makedirs(os.path.dirname(METADATA_FILE), exist_ok=True)
+    meta = {}
+    if os.path.exists(METADATA_FILE):
+        try:
+            with open(METADATA_FILE, "r") as f:
+                meta = json.load(f)
+        except Exception:
+            pass
+    meta["http_flood"] = {
+        "algorithm": algo_name,
+        "target_class": "DDOS",
+        "dataset": os.path.basename(csv_path) if csv_path else "Synthetic HTTP Sessions",
+        "metrics": {
+            "accuracy": float(accuracy_score(y_test, y_pred)),
+            "precision": float(precision_score(y_test, y_pred, average="weighted", zero_division=0)),
+            "recall": float(recall_score(y_test, y_pred, average="weighted", zero_division=0)),
+            "f1": float(f1_score(y_test, y_pred, average="weighted", zero_division=0)),
+        },
+    }
+    with open(METADATA_FILE, "w") as f:
+        json.dump(meta, f, indent=2)
 
 
 if __name__ == "__main__":

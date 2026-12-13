@@ -10,6 +10,7 @@ def calculate_risk_score(attack_type, confidence, features_dict=None):
         "PORT_SCAN": 10,
         "BRUTE_FORCE": 20,
         "ICMP_FLOOD": 20,
+        "UNKNOWN_ANOMALY": 25,
         "SYN_FLOOD": 30,
         "DDOS": 30,
         "SQL_INJECTION": 30,  # a successful one means real data exposure -- treated as seriously as a flood

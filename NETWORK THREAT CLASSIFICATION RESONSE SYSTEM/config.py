@@ -11,9 +11,10 @@ REPORTS_DIR = BASE_DIR / "reports"
 DB_PATH = BASE_DIR / "netguard.db"
 ACCESS_LOG_PATH = LOGS_DIR / "access.log"
 MODEL_PATH = BASE_DIR / "ml" / "model.joblib"                       # packet-flow ddos (MLP)
-LOGIN_MODEL_PATH = BASE_DIR / "ml" / "login_behavior_model.joblib"  # brute force (RF)
-HTTP_FLOOD_MODEL_PATH = BASE_DIR / "ml" / "http_flood_model.joblib" # HTTP-flood ddos (RF)
-SQLI_MODEL_PATH = BASE_DIR / "ml" / "sqli_model.joblib"             # SQL injection (RF)
+LOGIN_MODEL_PATH = BASE_DIR / "ml" / "login_behavior_model.joblib"  # brute force (GB/RF)
+HTTP_FLOOD_MODEL_PATH = BASE_DIR / "ml" / "http_flood_model.joblib" # HTTP-flood ddos (GB/RF)
+SQLI_MODEL_PATH = BASE_DIR / "ml" / "sqli_model.joblib"             # SQL injection (TF-IDF + stats)
+SEQUENCE_MODEL_PATH = BASE_DIR / "ml" / "sequence_model.joblib"     # Temporal burst/stealth detector
 STORE_DB_PATH = BASE_DIR / "webapp" / "store.db"
 
 LOGS_DIR.mkdir(exist_ok=True)

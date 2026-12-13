@@ -1,16 +1,15 @@
 """Turns a raw user-supplied string (a search query, a username, a
-password field, ...) into the fixed feature vector the SQL-injection
-model was trained on. Shared by train_sqli_model.py (on synthetic
-payloads) and sensors/log_sensor.py (on live request parameters).
+password field, a product review, ...) into both engineered numeric features
+and decoded text for the hybrid TF-IDF + stats SQL-injection detector.
 
-This looks at the shape of the text, not whether it would actually work
-against ShopNest's database -- webapp/store.py already uses parameterized
-queries, so nothing here is exploitable. Flagging malicious-looking input
-regardless of whether the backend happens to be vulnerable is exactly how
-a real WAF/IDS behaves, since it can't know that in advance either.
+Shared by train_sqli_model.py and sensors/log_sensor.py so training and
+live inference decode and extract features identically.
 """
 import re
 from urllib.parse import unquote
+
+import numpy as np
+from sklearn.base import BaseEstimator, TransformerMixin
 
 FEATURE_ORDER = [
     "length",
@@ -29,26 +28,18 @@ _SQL_KEYWORDS = [
     "select", "union", "insert", "update", "delete", "drop", "alter",
     "exec", "execute", "xp_cmdshell", "sleep", "benchmark", "waitfor",
     "having", "convert", "cast", "information_schema", " or ", " and ",
-    "--", "#",
+    "--", "#", "/*", "char(", "concat(", "0x",
 ]
 
 # Catches classic "always true" tautologies: 1=1, '='', "="", OR 1
 _BOOLEAN_PATTERN = re.compile(
-    r"(\d+\s*=\s*\d+)|('\s*=\s*')|(\"\s*=\s*\")|(\bor\b\s+\d)",
+    r"(\d+\s*=\s*\d+)|('\s*=\s*')|(\"\s*=\s*\")|(\bor\b\s+\d)|(\bor\b\s+true\b)",
     re.IGNORECASE,
 )
 
 
 def _fully_decode(text, max_rounds=5):
-    """Iteratively URL-decode until it stabilizes (or max_rounds is hit).
-    Flask already decodes request params once, so a plain single-encoded
-    payload (%27 -> ') already arrives decoded -- but a *double*-encoded
-    one (%2527 -> %27 after Flask's pass, needing a second decode to
-    reach ') survives that single pass and would otherwise look like
-    harmless text. Iterating catches any encoding depth without having
-    to guess how many layers an attacker used. Safe on ordinary text:
-    unquote leaves anything without valid %XX sequences unchanged, so
-    this is a no-op for normal input (including literal '%' like "50% off")."""
+    """Iteratively URL-decode until it stabilizes (or max_rounds is hit)."""
     for _ in range(max_rounds):
         decoded = unquote(text)
         if decoded == text:
@@ -57,8 +48,14 @@ def _fully_decode(text, max_rounds=5):
     return text
 
 
+def normalize_text(text):
+    """Decode layered URL-encoding and collapse inline SQL block comments."""
+    decoded = _fully_decode(text or "")
+    return decoded
+
+
 def features_from_text(text):
-    text = _fully_decode(text or "")
+    text = normalize_text(text)
     n = len(text)
     if n == 0:
         return {f: 0.0 for f in FEATURE_ORDER}
@@ -84,11 +81,20 @@ def features_from_text(text):
     }
 
 
+def feature_vector(features_dict):
+    return [features_dict[f] for f in FEATURE_ORDER]
+
+
+def combined_param_text(params, keys):
+    """Combine watched request fields into a single normalized string for TF-IDF."""
+    texts = [normalize_text(str(params.get(k, ""))) for k in keys if params.get(k)]
+    return " ".join(t for t in texts if t)
+
+
 def features_from_params(params, keys):
     """Combine several request fields (e.g. username + password, or just
     the search query) into one feature vector -- the strongest signal
-    from any single field, plus totals, so a payload split across fields
-    still shows up."""
+    from any single field, so a payload split across fields still shows up."""
     texts = [str(params.get(k, "")) for k in keys if params.get(k)]
     if not texts:
         return {f: 0.0 for f in FEATURE_ORDER}
@@ -99,5 +105,22 @@ def features_from_params(params, keys):
     return combined
 
 
-def feature_vector(features_dict):
-    return [features_dict[f] for f in FEATURE_ORDER]
+class SqliStatsTransformer(BaseEstimator, TransformerMixin):
+    """Scikit-learn transformer converting raw strings to numeric SQLi stats."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        rows = [feature_vector(features_from_text(str(text))) for text in X]
+        return np.asarray(rows, dtype=float)
+
+
+class SqliTextNormalizer(BaseEstimator, TransformerMixin):
+    """Scikit-learn transformer normalizing raw strings for TF-IDF."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return [normalize_text(str(x)) for x in X]

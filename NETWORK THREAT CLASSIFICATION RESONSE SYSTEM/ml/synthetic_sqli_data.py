@@ -1,6 +1,6 @@
 """Generates labeled synthetic text samples for the SQL-injection
-detection model: normal search/login input vs. real-world SQLi payload
-patterns (with light mutation for variety).
+detection model: normal search/login/review input vs. SQLi payload patterns
+(including obfuscated, URL-encoded, comment-split, and hex variants).
 """
 import random
 
@@ -11,13 +11,17 @@ BENIGN_WORDS = [
     "novel", "book", "cookware", "fitness tracker", "bluetooth speaker",
     "admin", "john_doe", "sara123", "user1", "test", "guest",
     "password123", "MyP@ssw0rd", "hunter2", "qwerty2024",
-    # Apostrophes are extremely common in real search queries (possessives,
-    # contractions) -- without benign examples of these, the model treats
-    # any single quote as suspicious, which real users trigger constantly.
+    # Apostrophes and realistic storefront reviews
     "women's shoes", "men's watches", "kids' toys", "children's books",
     "it's on sale", "what's new", "O'Brien", "O'Neill jacket",
     "women's dresses", "men's wallets", "kids' shoes", "baby's first shoes",
     "today's deals", "store's return policy",
+    "Crystal clear audio and very comfortable ear cushions on long calls.",
+    "Great battery life and fast USB-C charging, totally worth the price!",
+    "Fits my 15-inch laptop snugly or keeps chargers organized.",
+    "The camera works great in low light and display is super crisp.",
+    "Ordered 2 sets for the kitchen -- delivery was quick and well packed.",
+    "I'm really happy with the build quality and soft fabric.",
 ]
 
 SQLI_PAYLOADS = [
@@ -43,6 +47,16 @@ SQLI_PAYLOADS = [
     "' AND 1=CONVERT(int,(SELECT @@version))--",
     "') OR ('1'='1",
     "1'; SELECT * FROM information_schema.tables--",
+    # Obfuscated & encoded SQLi variants for hybrid TF-IDF training
+    "'/**/OR/**/1=1--",
+    "1'/**/UNION/**/ALL/**/SELECT/**/1,2,3--",
+    "%27%20OR%201%3D1--",
+    "%2527%20UNION%20SELECT%20username,password%20FROM%20users--",
+    "' OR CHAR(49)=CHAR(49)--",
+    "' AND BENCHMARK(5000000,MD5(1))--",
+    "1' ORDER BY 10--",
+    "0x61646d696e' OR 1=1#",
+    "' OR true--",
 ]
 
 
@@ -53,10 +67,12 @@ def _mutate(payload, rng):
         payload = payload.replace(" ", "  ")
     if rng.random() < 0.2:
         payload = payload + str(rng.randint(1, 99))
+    if rng.random() < 0.15:
+        payload = payload.replace(" OR ", "/**/OR/**/")
     return payload
 
 
-def generate(n_per_class=1500, seed=42):
+def generate(n_per_class=2000, seed=42):
     rng = random.Random(seed)
     rows = []
 

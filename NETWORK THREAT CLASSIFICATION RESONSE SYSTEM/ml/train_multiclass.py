@@ -1,84 +1,100 @@
-import os
-import json
-import joblib
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
-from ml.dataset_loader import load_dataset
-from ml.preprocessing import preprocess_data, scale_and_split, MODELS_DIR
+"""Trains the unified multiclass network-attack classifier using a Gradient
+Boosted Ensemble (or XGBoost/LightGBM if installed) on the shared scaler.joblib.
 
-# The one multiclass model file
+Run with:
+  python -m ml.train_multiclass
+  python -m ml.train_multiclass --csv datasets/CIC-IDS2017/combined.csv --aggregate
+"""
+import argparse
+import json
+import os
+
+import joblib
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+from ml.dataset_loader import load_dataset
+from ml.model_factory import build_classifier
+from ml.preprocessing import MODELS_DIR, preprocess_data
+
 MODEL_FILE = os.path.join(MODELS_DIR, "multiclass_model.joblib")
-SCALER_FILE = os.path.join(MODELS_DIR, "multiclass_scaler.joblib")
+SCALER_FILE = os.path.join(MODELS_DIR, "scaler.joblib")
+MULTICLASS_SCALER_FILE = os.path.join(MODELS_DIR, "multiclass_scaler.joblib")
 METADATA_FILE = os.path.join(MODELS_DIR, "model_metadata.json")
 
-def train_and_evaluate():
-    # 1. Load the multiclass data (load_dataset loads all CSVs in datasets/CSE-CIC-IDS2018)
-    print("Loading datasets...")
-    df = load_dataset()
-    
+
+def train_and_evaluate(csv_path=None, aggregate_windows=False, backend="auto"):
+    print("Loading datasets for multiclass training...")
+    df = load_dataset(csv_path=csv_path, aggregate_windows=aggregate_windows)
     if df.empty:
         print("No data found. Aborting.")
         return
 
-    # 2. Preprocess (map all labels to unified 6 classes: NORMAL, DDOS, BRUTE_FORCE, SYN_FLOOD, ICMP_FLOOD, PORT_SCAN)
-    # The dataset_loader already created Mapped_Label
-    X, y = preprocess_data(df, target_column='Mapped_Label')
-    
-    # Check what classes we ended up with
-    classes = y.unique()
+    X, y = preprocess_data(df, target_column="Mapped_Label")
+    classes = sorted(y.unique())
     print(f"Training on classes: {classes}")
-    
-    # 3. Scale and split
-    X_train, X_test, y_train, y_test, scaler = scale_and_split(X, y)
-    
-    # 4. Train Multiclass Random Forest
-    print("Training Multiclass Random Forest Classifier...")
-    model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1, class_weight='balanced')
-    model.fit(X_train, y_train)
-    
-    # 5. Evaluate
-    print("Evaluating...")
-    y_pred = model.predict(X_test)
-    
-    # Calculate global metrics
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+
+    os.makedirs(MODELS_DIR, exist_ok=True)
+    if os.path.exists(SCALER_FILE):
+        scaler = joblib.load(SCALER_FILE)
+        X_train_s = scaler.transform(X_train)
+    else:
+        scaler = StandardScaler()
+        X_train_s = scaler.fit_transform(X_train)
+        joblib.dump(scaler, SCALER_FILE)
+    X_test_s = scaler.transform(X_test)
+    joblib.dump(scaler, MULTICLASS_SCALER_FILE)
+
+    model, algo_name = build_classifier(kind=backend, multiclass=True)
+    print(f"Training Multiclass {algo_name}...")
+    model.fit(X_train_s, y_train)
+
+    y_pred = model.predict(X_test_s)
     acc = accuracy_score(y_test, y_pred)
-    prec = precision_score(y_test, y_pred, average='weighted', zero_division=0)
-    rec = recall_score(y_test, y_pred, average='weighted', zero_division=0)
-    f1 = f1_score(y_test, y_pred, average='weighted', zero_division=0)
+    prec = precision_score(y_test, y_pred, average="weighted", zero_division=0)
+    rec = recall_score(y_test, y_pred, average="weighted", zero_division=0)
+    f1 = f1_score(y_test, y_pred, average="weighted", zero_division=0)
     cm = confusion_matrix(y_test, y_pred, labels=model.classes_).tolist()
-    
+
     print(f"Accuracy: {acc:.4f} | Precision: {prec:.4f} | Recall: {rec:.4f} | F1: {f1:.4f}")
-    
-    # 6. Save model and scaler
+
     joblib.dump(model, MODEL_FILE)
-    joblib.dump(scaler, SCALER_FILE)
-    print(f"Saved to {MODEL_FILE} and {SCALER_FILE}")
-    
-    # 7. Write metadata
+    print(f"Saved {MODEL_FILE}")
+
     metadata = {}
     if os.path.exists(METADATA_FILE):
-        with open(METADATA_FILE, "r") as f:
-            try:
+        try:
+            with open(METADATA_FILE, "r") as f:
                 metadata = json.load(f)
-            except:
-                pass
+        except Exception:
+            pass
 
     metadata["multiclass"] = {
-        "algorithm": "Random Forest",
+        "algorithm": algo_name,
         "target_class": "MULTICLASS_ALL",
-        "dataset": "CSE-CIC-IDS2018",
+        "dataset": os.path.basename(csv_path) if csv_path else "CSE-CIC-IDS2018",
         "metrics": {
-            "accuracy": acc,
-            "precision": prec,
-            "recall": rec,
-            "f1": f1,
+            "accuracy": float(acc),
+            "precision": float(prec),
+            "recall": float(rec),
+            "f1": float(f1),
             "confusion_matrix": cm,
-            "classes": model.classes_.tolist()
-        }
+            "classes": model.classes_.tolist(),
+        },
     }
-    
     with open(METADATA_FILE, "w") as f:
         json.dump(metadata, f, indent=2)
 
+
 if __name__ == "__main__":
-    train_and_evaluate()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--csv", default=None, help="Optional path to a CIC/NetFlow CSV")
+    parser.add_argument("--aggregate", action="store_true", help="Aggregate raw flows into 5s per-IP windows")
+    parser.add_argument("--backend", default="auto", choices=["auto", "ensemble", "hgb", "xgb", "lgbm"])
+    args = parser.parse_args()
+    train_and_evaluate(args.csv, args.aggregate, args.backend)
