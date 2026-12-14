@@ -4,7 +4,14 @@
 async function request(path, options) {
   const res = await fetch(path, options)
   if (!res.ok && res.status !== 409) {
-    throw new Error(`${path} -> ${res.status}`)
+    let msg = `${path} -> ${res.status}`
+    try {
+      const body = await res.json()
+      if (body?.message || body?.error) msg = body.message || body.error
+    } catch {
+      // keep fallback message
+    }
+    throw new Error(msg)
   }
   return res.json()
 }

@@ -1,6 +1,8 @@
 """Central configuration, loaded from .env (see .env.example)."""
 import os
 from pathlib import Path
+import secrets
+import socket
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -29,32 +31,55 @@ def _bool(name, default=False):
     return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
 
 
+def _detect_lan_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
 WEBAPP_PORT = _int("WEBAPP_PORT", 5000)
 API_PORT = _int("API_PORT", 5050)
-SECRET_KEY = os.getenv("SECRET_KEY", "netguard-demo-secret-key-change-me")
 
-# CORS fallback origin for the ShopNest React app (shop/) -- only used if
-# it's accessed without going through Vite's dev-server proxy, which is
-# the normal path and doesn't need this at all.
+_raw_secret = os.getenv("SECRET_KEY", "").strip()
+if not _raw_secret or _raw_secret == "netguard-demo-secret-key-change-me":
+    SECRET_KEY = secrets.token_hex(32)
+else:
+    SECRET_KEY = _raw_secret
+
+# Optional API key for NetGuard Core API mutating endpoints (/api/attack/*, /api/unblock/*, /api/wireshark/*)
+NETGUARD_API_KEY = os.getenv("NETGUARD_API_KEY", "").strip()
+
+# Trusted frontend origins
 SHOP_FRONTEND_ORIGIN = os.getenv("SHOP_FRONTEND_ORIGIN", "http://localhost:5174")
+CONSOLE_FRONTEND_ORIGIN = os.getenv("CONSOLE_FRONTEND_ORIGIN", "http://localhost:5173")
 
 BLOCK_DURATION_SECONDS = _int("BLOCK_DURATION_SECONDS", 600)
 
-# Login-behavior ML engine (brute force): how far back to look for a
-# per-IP attempt history, and the minimum number of attempts before the
-# model is trusted to classify (too few samples makes the engineered
-# features meaningless).
+# Allowlisted IPs that response_engine must never auto-block (plus host LAN IP)
+_env_allow = {ip.strip() for ip in os.getenv("ALLOWLIST_IPS", "").split(",") if ip.strip()}
+_lan_ip = _detect_lan_ip()
+if _lan_ip:
+    _env_allow.add(_lan_ip)
+ALLOWLIST_IPS = frozenset(_env_allow)
+
+# Log / PCAP retention limits
+ACCESS_LOG_MAX_BYTES = _int("ACCESS_LOG_MAX_BYTES", 10 * 1024 * 1024)
+PCAP_MAX_FILES = _int("PCAP_MAX_FILES", 50)
+
+# Login-behavior ML engine (brute force)
 LOGIN_LOOKBACK_SECONDS = _int("LOGIN_LOOKBACK_SECONDS", 120)
 LOGIN_MIN_ATTEMPTS_TO_CLASSIFY = _int("LOGIN_MIN_ATTEMPTS_TO_CLASSIFY", 3)
 
-# HTTP-flood ML engine (ddos, log-based): same idea, but over ALL requests
-# per IP rather than just /login attempts, with a much shorter window
-# since a flood is a fast, high-volume event.
+# HTTP-flood ML engine (ddos, log-based)
 HTTP_FLOOD_WINDOW_SECONDS = _int("HTTP_FLOOD_WINDOW_SECONDS", 10)
 HTTP_FLOOD_MIN_REQUESTS_TO_CLASSIFY = _int("HTTP_FLOOD_MIN_REQUESTS_TO_CLASSIFY", 10)
 
 SNIFF_INTERFACE = os.getenv("SNIFF_INTERFACE", "").strip() or None
 ENABLE_FIREWALL_BLOCK = _bool("ENABLE_FIREWALL_BLOCK", True)
+WIRESHARK_PATH = os.getenv("WIRESHARK_PATH", "").strip()
 
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT = _int("SMTP_PORT", 587)
@@ -66,16 +91,10 @@ ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "").strip()
 SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "").strip()
 
 REPORT_INTERVAL_MINUTES = _int("REPORT_INTERVAL_MINUTES", 60)
-
-# Packet-flow ML engine (ddos, packet-based): how often (seconds) to
-# aggregate packet flows into feature windows and score them.
 FLOW_WINDOW_SECONDS = _int("FLOW_WINDOW_SECONDS", 5)
 
-
-# Phase 3: Enterprise Infrastructure
+# Enterprise Infrastructure
 USE_POSTGRES = _bool("USE_POSTGRES", False)
 POSTGRES_URL = os.getenv("POSTGRES_URL", "postgresql://netguard:netguard_password@localhost:5432/netguard_db")
-
-
-
-
+REDIS_HOST = os.getenv("REDIS_HOST", "localhost").strip()
+REDIS_PORT = _int("REDIS_PORT", 6379)

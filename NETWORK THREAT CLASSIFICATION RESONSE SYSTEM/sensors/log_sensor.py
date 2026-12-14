@@ -71,6 +71,25 @@ _login_bundle = None
 _flood_bundle = None
 _sqli_bundle = None
 _sequence_bundle = None
+_processed_count = 0
+
+
+def _evict_stale_ips(now):
+    login_cutoff = now - config.LOGIN_LOOKBACK_SECONDS
+    for key in list(_login_attempts.keys()):
+        fresh = [a for a in _login_attempts[key] if a["ts"] >= login_cutoff]
+        if fresh:
+            _login_attempts[key] = fresh
+        else:
+            del _login_attempts[key]
+
+    flood_cutoff = now - config.HTTP_FLOOD_WINDOW_SECONDS
+    for key in list(_request_history.keys()):
+        fresh = [r for r in _request_history[key] if r["ts"] >= flood_cutoff]
+        if fresh:
+            _request_history[key] = fresh
+        else:
+            del _request_history[key]
 
 
 def _load_models():
@@ -130,6 +149,7 @@ def _check_login_behavior(entry):
                 "BRUTE_FORCE",
                 ip,
                 f"{reason} (model=login_behavior_model, conf={confidence:.2f})",
+                features_dict=feats,
             )
             flagged = True
 
@@ -148,6 +168,7 @@ def _check_login_behavior(entry):
                     "BRUTE_FORCE",
                     ip,
                     f"{reason} (model=sequence_model, conf={sconf:.2f})",
+                    features_dict=sfeats,
                 )
 
 
@@ -179,6 +200,7 @@ def _check_http_flood(entry):
             "DDOS",
             ip,
             f"{reason} (model=http_flood_model, conf={confidence:.2f})",
+            features_dict=feats,
         )
 
 
@@ -193,7 +215,8 @@ def _check_sql_injection(entry):
     if not keys:
         return
 
-    params = entry.get("params", {})
+    raw_params = entry.get("params", {})
+    params = {k: v for k, v in raw_params.items() if v != "[REDACTED]"}
     feats = sqli_features_from_params(params, keys)
     if feats["length"] == 0:
         return
@@ -219,13 +242,18 @@ def _check_sql_injection(entry):
             "SQL_INJECTION",
             ip,
             f"{reason} (model=sqli_model, conf={confidence:.2f}, field={path})",
+            features_dict=feats,
         )
 
 
 def process_entry(entry):
+    global _processed_count
     _check_login_behavior(entry)
     _check_http_flood(entry)
     _check_sql_injection(entry)
+    _processed_count += 1
+    if _processed_count % 200 == 0:
+        _evict_stale_ips(entry.get("ts", time.time()))
 
 
 def tail_file(path, poll_interval=0.5, start_position=None):

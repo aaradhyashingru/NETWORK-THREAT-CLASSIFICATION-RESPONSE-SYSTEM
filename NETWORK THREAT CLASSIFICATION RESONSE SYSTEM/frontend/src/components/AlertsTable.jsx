@@ -3,7 +3,7 @@ function formatTime(ts) {
 }
 
 export default function AlertsTable({ alerts }) {
-  const visible = (alerts || []).filter((a) => a.attack_type !== 'ICMP_FLOOD')
+  const visible = alerts || []
 
   if (visible.length === 0) {
     return <p className="empty">No alerts yet.</p>
@@ -16,6 +16,7 @@ export default function AlertsTable({ alerts }) {
           <tr>
             <th>Time</th>
             <th>Attack</th>
+            <th>MITRE ATT&amp;CK</th>
             <th>Severity</th>
             <th>Model</th>
             <th>IP</th>
@@ -30,6 +31,7 @@ export default function AlertsTable({ alerts }) {
               <td>
                 <span className={"badge badge-" + a.attack_type}>{a.attack_type}</span>
               </td>
+              <td className="muted-cell">{a.mitre_technique || '-'}</td>
               <td><span className={"badge sev-" + (a.severity || 'LOW')}>{a.severity || '-'}</span></td>
               <td>{a.model_name || a.source}</td>
               <td className="mono">{a.src_ip}</td>

@@ -141,6 +141,19 @@ def features_from_window(packets, window_seconds, rst_received_count=0):
         "failed_conn_ratio": (rst_received_count / syn_count) if syn_count > 0 else 0.0
     }
 
+def _prune_old_pcaps(pcap_dir):
+    try:
+        files = sorted(
+            (os.path.join(pcap_dir, f) for f in os.listdir(pcap_dir) if f.endswith(".pcap")),
+            key=os.path.getmtime,
+        )
+        excess = len(files) - config.PCAP_MAX_FILES
+        for old_path in files[:max(0, excess)]:
+            os.remove(old_path)
+    except OSError:
+        pass
+
+
 def _classify_windows_forever():
     engine = get_engine()
     while True:
@@ -171,12 +184,14 @@ def _classify_windows_forever():
                 try:
                     wrpcap(pcap_file, raw_snapshot.get(src_ip, []))
                     print(f"Saved packet capture for Wireshark analysis: {pcap_file}")
+                    _prune_old_pcaps(pcap_dir)
                 except Exception as e:
                     print(f"Failed to save PCAP: {e}")
 
                 reason = explain_packet_attack(attack_type, feats)
                 raise_alert("packet_sensor", attack_type, src_ip,
-                            detail=f"{reason} (model={model_name}, conf={confidence:.2f})")
+                            detail=f"{reason} (model={model_name}, conf={confidence:.2f})",
+                            features_dict=feats)
 
 def main():
     db.init_db()

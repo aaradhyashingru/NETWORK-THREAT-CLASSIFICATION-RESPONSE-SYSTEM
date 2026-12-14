@@ -7,6 +7,8 @@ import sqlite3
 import time
 from contextlib import contextmanager
 
+from werkzeug.security import check_password_hash, generate_password_hash
+
 import config
 
 SCHEMA = """
@@ -186,9 +188,18 @@ def init_store():
             if not exists:
                 conn.execute(
                     "INSERT INTO users (username, password, role, email, created_at) VALUES (?, ?, ?, ?, ?)",
-                    (u, p, r, e, now),
+                    (u, generate_password_hash(p), r, e, now),
                 )
         conn.execute("UPDATE users SET role = 'admin' WHERE username = 'admin'")
+
+        # Upgrade any legacy plaintext passwords in store.db to salted hashes
+        for urow in conn.execute("SELECT id, password FROM users").fetchall():
+            pw = urow["password"] or ""
+            if not pw.startswith(("scrypt:", "pbkdf2:")):
+                conn.execute(
+                    "UPDATE users SET password = ? WHERE id = ?",
+                    (generate_password_hash(pw), urow["id"]),
+                )
 
         if not conn.execute("SELECT 1 FROM products LIMIT 1").fetchone():
             conn.executemany(
@@ -216,10 +227,22 @@ def init_store():
 
 def find_user(username, password):
     with get_conn() as conn:
-        return conn.execute(
-            "SELECT * FROM users WHERE username = ? AND password = ?",
-            (username, password),
+        row = conn.execute(
+            "SELECT * FROM users WHERE username = ?",
+            (username,),
         ).fetchone()
+        if not row:
+            return None
+        stored = row["password"] or ""
+        if stored.startswith(("scrypt:", "pbkdf2:")):
+            return row if check_password_hash(stored, password) else None
+        if stored == password:
+            conn.execute(
+                "UPDATE users SET password = ? WHERE id = ?",
+                (generate_password_hash(password), row["id"]),
+            )
+            return row
+        return None
 
 
 def get_user_by_username(username):
@@ -231,10 +254,11 @@ def get_user_by_username(username):
 
 
 def create_user(username, password, email="", role="customer"):
+    hashed = generate_password_hash(password)
     with get_conn() as conn:
         cur = conn.execute(
             "INSERT INTO users (username, password, role, email, created_at) VALUES (?, ?, ?, ?, ?)",
-            (username, password, role, email, time.time()),
+            (username, hashed, role, email, time.time()),
         )
         return cur.lastrowid
 

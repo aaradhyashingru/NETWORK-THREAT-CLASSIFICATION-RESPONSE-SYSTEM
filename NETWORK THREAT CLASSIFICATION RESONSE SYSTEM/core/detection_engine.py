@@ -65,8 +65,6 @@ class DetectionEngine:
             return "PORT_SCAN"
         if syn_count > pkt_count * 0.5:
             return "SYN_FLOOD"
-        if features_dict.get("dst_port") in [80, 443] and pkt_count < 100:
-            return "BRUTE_FORCE"
         if syn_count < pkt_count * 0.05:
             return "NORMAL"
         return "DDOS"

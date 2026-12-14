@@ -4,15 +4,19 @@ import './AttackVisualization.css'
 const BOT_COUNT = 14
 const RADIUS = 140
 
+const LINK_META = {
+  brute_force: { icon: '🔑', actor: 'Attacker', label: 'Credential Spray' },
+  syn_flood: { icon: '⚡', actor: 'SYN Bots', label: 'Half-Open SYN Burst' },
+  icmp_flood: { icon: '📡', actor: 'Ping Flood', label: 'ICMP Echo Burst' },
+  port_scan: { icon: '🔎', actor: 'Scanner', label: 'Probing Ports 1–300' },
+  sql_injection: { icon: '💉', actor: 'Injector', label: 'SQLi Payload Probe' },
+}
+
 function polarToXY(angleDeg, radius) {
   const rad = (angleDeg * Math.PI) / 180
   return { x: Math.cos(rad) * radius, y: Math.sin(rad) * radius }
 }
 
-// Illustrates the *pattern* of the attack in sync with the real one
-// running server-side -- it does not render real packet/request data.
-// The live status badge + alerts feed next to this component are what
-// reflect NetGuard's actual detection.
 export default function AttackVisualization({ kind, active, attemptCount, attemptTotal }) {
   const bots = useMemo(
     () =>
@@ -24,21 +28,23 @@ export default function AttackVisualization({ kind, active, attemptCount, attemp
     []
   )
 
-  if (kind === 'brute_force') {
+  if (kind !== 'ddos') {
+    const meta = LINK_META[kind] || LINK_META.brute_force
     return (
       <div className={`viz viz-brute ${active ? 'active' : ''}`}>
         <div className="viz-attacker">
           🧑‍💻
-          <span>Attacker</span>
+          <span>{meta.actor}</span>
         </div>
         <div className="viz-brute-link">
-          <div className="viz-key">🔑</div>
+          <div className="viz-key">{meta.icon}</div>
+          <span className="viz-link-caption">{meta.label}</span>
         </div>
         <div className="viz-server">
           🖥️
           <span>ShopNest</span>
         </div>
-        {typeof attemptCount === 'number' && (
+        {kind === 'brute_force' && typeof attemptCount === 'number' && (
           <div className="viz-attempt-counter">
             attempt {attemptCount}
             {attemptTotal ? ` / ${attemptTotal}` : ''}

@@ -1,25 +1,50 @@
-"""NetGuard backend API: plain JSON, consumed by the React frontend in
-frontend/. Replaces the old server-rendered dashboard/. Also exposes the
-two attack-trigger endpoints the Attacker Control Panel page uses to
-launch a real DDoS flood or brute-force run against the local webapp.
+"""NetGuard backend API: JSON + Socket.IO real-time alert stream consumed by
+the React console in frontend/.
 
-Run with:  python -m api.app
+Security hardened:
+  - Restricts CORS to trusted console origins (instead of wildcard `*`)
+  - Enforces Origin-based CSRF protection on mutating endpoints
+  - Supports optional NETGUARD_API_KEY (`X-API-Key` header)
+  - Strictly validates IP addresses before unblock or Wireshark invocation
 """
+import ipaddress
+import json
+import os
+import shutil
+import subprocess
 import threading
 import time
 
 from flask import Flask, jsonify, request
+try:
+    from flask_socketio import SocketIO
+except ImportError:
+    SocketIO = None
 
 import config
 from core import db
-from core.response_engine import unblock
-from attack_simulators import ddos_flood, brute_force
+from core.incident_manager import get_mitre_mapping
+from core.reporter import generate_report
+from core.response_engine import cleanup_expired_blocks, unblock
+from attack_simulators import brute_force, ddos_flood
 
 app = Flask(__name__)
+app.secret_key = config.SECRET_KEY
 
-# Tracks whether a triggered attack is still running, so a double-click
-# from the UI doesn't launch overlapping runs (ddos_flood.py in particular
-# uses one shared "stop" flag per process -- see its module docstring).
+_ALLOWED_ORIGINS = {
+    config.CONSOLE_FRONTEND_ORIGIN,
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    f"http://127.0.0.1:{config.API_PORT}",
+    f"http://localhost:{config.API_PORT}",
+}
+
+socketio = (
+    SocketIO(app, cors_allowed_origins=list(_ALLOWED_ORIGINS), async_mode="threading")
+    if SocketIO
+    else None
+)
+
 _attack_state = {
     "ddos": {"running": False, "started_at": None},
     "brute_force": {"running": False, "started_at": None},
@@ -31,11 +56,49 @@ _attack_state = {
 _attack_lock = threading.Lock()
 
 
+def _valid_ip(ip_str):
+    try:
+        return str(ipaddress.ip_address(str(ip_str).strip()))
+    except ValueError:
+        return None
+
+
+def _find_wireshark():
+    candidates = [
+        config.WIRESHARK_PATH,
+        shutil.which("wireshark"),
+        r"C:\Program Files\Wireshark\Wireshark.exe",
+        r"C:\Program Files (x86)\Wireshark\Wireshark.exe",
+    ]
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+@app.before_request
+def enforce_api_security():
+    if request.method == "OPTIONS":
+        return None
+
+    origin = request.headers.get("Origin")
+    if origin and origin not in _ALLOWED_ORIGINS:
+        return jsonify({"error": "Forbidden: untrusted origin."}), 403
+
+    if request.method in ("POST", "PUT", "DELETE") and config.NETGUARD_API_KEY:
+        provided = request.headers.get("X-API-Key") or request.args.get("api_key", "")
+        if provided != config.NETGUARD_API_KEY:
+            return jsonify({"error": "Unauthorized: invalid or missing API key."}), 401
+
+
 @app.after_request
 def add_cors_headers(response):
-    response.headers["Access-Control-Allow-Origin"] = "*"
-    response.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
-    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    origin = request.headers.get("Origin")
+    if origin and origin in _ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Methods"] = "GET,POST,OPTIONS"
+        response.headers["Access-Control-Allow-Headers"] = "Content-Type,X-API-Key"
     return response
 
 
@@ -47,11 +110,15 @@ def cors_preflight(_unused):
 @app.route("/api/alerts")
 def api_alerts():
     limit = request.args.get("limit", 50, type=int)
-    return jsonify(db.list_recent_alerts(limit))
+    rows = db.list_recent_alerts(limit)
+    for r in rows:
+        r["mitre_technique"] = get_mitre_mapping(r.get("attack_type"))
+    return jsonify(rows)
 
 
 @app.route("/api/blocks")
 def api_blocks():
+    cleanup_expired_blocks()
     return jsonify(db.list_active_blocks())
 
 
@@ -63,12 +130,16 @@ def api_summary():
 
 @app.route("/api/unblock/<ip>", methods=["POST"])
 def api_unblock(ip):
-    unblock(ip)
-    return jsonify({"status": "unblocked", "ip": ip})
+    clean_ip = _valid_ip(ip)
+    if not clean_ip:
+        return jsonify({"error": "Invalid IP address."}), 400
+    unblock(clean_ip)
+    return jsonify({"status": "unblocked", "ip": clean_ip})
 
 
 @app.route("/api/unblock_all", methods=["POST"])
 def api_unblock_all():
+    cleanup_expired_blocks()
     ips = [b["ip"] for b in db.list_active_blocks()]
     for ip in ips:
         unblock(ip)
@@ -85,8 +156,9 @@ def api_attack_config():
 
 @app.route("/api/attack/status")
 def api_attack_status():
-    return jsonify(_attack_state)
-
+    with _attack_lock:
+        snapshot = {k: dict(v) for k, v in _attack_state.items()}
+    return jsonify(snapshot)
 
 
 def _run_attack(name, target_fn):
@@ -139,6 +211,7 @@ def api_attack_syn_flood():
         return jsonify({"status": "already_running"}), 409
     return jsonify({"status": "started"})
 
+
 @app.route("/api/attack/icmp_flood", methods=["POST"])
 def api_attack_icmp_flood():
     from attack_simulators import icmp_flood
@@ -149,6 +222,7 @@ def api_attack_icmp_flood():
     if not started:
         return jsonify({"status": "already_running"}), 409
     return jsonify({"status": "started"})
+
 
 @app.route("/api/attack/port_scan", methods=["POST"])
 def api_attack_port_scan():
@@ -161,6 +235,7 @@ def api_attack_port_scan():
         return jsonify({"status": "already_running"}), 409
     return jsonify({"status": "started"})
 
+
 @app.route("/api/attack/sql_injection", methods=["POST"])
 def api_attack_sql_injection():
     from attack_simulators import sql_injection
@@ -172,10 +247,9 @@ def api_attack_sql_injection():
         return jsonify({"status": "already_running"}), 409
     return jsonify({"status": "started"})
 
+
 @app.route("/api/models/metadata")
 def api_models_metadata():
-    import json
-    import os
     path = os.path.join("ml", "models", "model_metadata.json")
     if os.path.exists(path):
         with open(path) as f:
@@ -183,23 +257,64 @@ def api_models_metadata():
     return jsonify({})
 
 
+@app.route("/api/reports/generate", methods=["POST"])
+def api_generate_report():
+    path = generate_report()
+    return jsonify({"status": "generated", "path": str(path)})
+
 
 @app.route("/api/wireshark/live/<ip>", methods=["POST"])
 def api_wireshark_live(ip):
-    import subprocess
-    import config
+    clean_ip = _valid_ip(ip)
+    if not clean_ip:
+        return jsonify({"status": "error", "message": "Invalid IP address."}), 400
+
+    wireshark_bin = _find_wireshark()
+    if not wireshark_bin:
+        return jsonify({"status": "error", "message": "Wireshark executable not found on this machine."}), 404
+
     interface = config.SNIFF_INTERFACE or "Adapter for loopback traffic capture"
     try:
-        subprocess.Popen([
-            r"C:\Program Files\Wireshark\Wireshark.exe", 
-            "-i", interface, 
-            "-k", 
-            "-f", f"host {ip}"
-        ])
-        return jsonify({"status": "started"})
+        subprocess.Popen([wireshark_bin, "-i", interface, "-k", "-f", f"host {clean_ip}"])
+        return jsonify({"status": "started", "ip": clean_ip})
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+
+def _broadcast_new_alerts_forever():
+    """Watches the alerts table across sensor processes and emits Socket.IO
+    `new_alert` events to connected dashboard clients."""
+    last_id = 0
+    try:
+        recent = db.list_recent_alerts(1)
+        if recent:
+            last_id = recent[0]["id"]
+    except Exception:
+        pass
+
+    last_cleanup = time.time()
+    while True:
+        time.sleep(0.8)
+        try:
+            if time.time() - last_cleanup >= 30:
+                cleanup_expired_blocks()
+                last_cleanup = time.time()
+
+            if socketio is not None:
+                recent = db.list_recent_alerts(10)
+                new_rows = [r for r in reversed(recent) if r["id"] > last_id]
+                for row in new_rows:
+                    row["mitre_technique"] = get_mitre_mapping(row.get("attack_type"))
+                    socketio.emit("new_alert", row)
+                    last_id = max(last_id, row["id"])
+        except Exception:
+            pass
+
+
 if __name__ == "__main__":
     db.init_db()
-    app.run(host="127.0.0.1", port=config.API_PORT, debug=False)
+    threading.Thread(target=_broadcast_new_alerts_forever, daemon=True).start()
+    if socketio is not None:
+        socketio.run(app, host="127.0.0.1", port=config.API_PORT, debug=False, allow_unsafe_werkzeug=True)
+    else:
+        app.run(host="127.0.0.1", port=config.API_PORT, debug=False)

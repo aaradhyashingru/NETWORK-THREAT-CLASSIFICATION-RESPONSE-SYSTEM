@@ -1,4 +1,5 @@
 flask
+flask-socketio
 scapy
 scikit-learn
 pandas
@@ -7,3 +8,5 @@ joblib
 apscheduler
 python-dotenv
 requests
+psycopg2-binary
+pytest

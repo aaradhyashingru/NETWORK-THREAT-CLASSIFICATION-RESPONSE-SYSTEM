@@ -7,6 +7,7 @@ triggers the response engine (blocking) and the notifier (email/Slack).
 """
 import re
 from core import db
+from core.incident_manager import get_mitre_mapping
 from core import response_engine
 from core import notifier
 from core.risk_engine import calculate_risk_score
@@ -60,6 +61,7 @@ def raise_alert(source, attack_type, src_ip, detail="", features_dict=None, scal
     alert_id = db.insert_alert(attack_type, src_ip, detail, blocked=blocked, source=source, 
                                confidence=confidence, severity=severity, model_name=model_name)
                                
+    mitre_technique = get_mitre_mapping(attack_type)
     alert_data = {
         "id": alert_id,
         "attack_type": attack_type,
@@ -68,14 +70,15 @@ def raise_alert(source, attack_type, src_ip, detail="", features_dict=None, scal
         "blocked": blocked,
         "severity": severity,
         "risk_score": risk_score,
+        "mitre_technique": mitre_technique,
         "ts": time.time()
     }
     if _sio:
         _sio.emit('new_alert', alert_data)
-        
-    notifier.notify(attack_type, src_ip, f"[{severity}] Risk: {risk_score:.1f}/100 - {detail}", blocked)
 
-    print(f"[ALERT] {attack_type} from {src_ip} (source={source}, risk={risk_score:.1f}, sev={severity}) -- {detail} "
+    notifier.notify(attack_type, src_ip, f"[{severity}] [{mitre_technique}] Risk: {risk_score:.1f}/100 - {detail}", blocked)
+
+    print(f"[ALERT] {attack_type} ({mitre_technique}) from {src_ip} (source={source}, risk={risk_score:.1f}, sev={severity}) -- {detail} "
           f"(blocked={blocked})")
     return alert_id
 

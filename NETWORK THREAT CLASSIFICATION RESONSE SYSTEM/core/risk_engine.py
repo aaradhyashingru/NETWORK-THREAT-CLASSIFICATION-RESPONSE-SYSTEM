@@ -1,11 +1,11 @@
 def calculate_risk_score(attack_type, confidence, features_dict=None):
     """
-    Calculates a 0-100 risk score.
-    Instead of relying purely on ML confidence, we inject domain knowledge.
+    Calculates a 0-100 risk score combining ML confidence with domain signals
+    from both packet_sensor and log_sensor features.
     """
     score = confidence * 50  # Base score from ML confidence (up to 50)
-    
-    # 1. Attack Type Multipliers (Max +30)
+
+    # 1. Attack Type Weights (Max +30)
     severity_weights = {
         "PORT_SCAN": 10,
         "BRUTE_FORCE": 20,
@@ -13,12 +13,12 @@ def calculate_risk_score(attack_type, confidence, features_dict=None):
         "UNKNOWN_ANOMALY": 25,
         "SYN_FLOOD": 30,
         "DDOS": 30,
-        "SQL_INJECTION": 30,  # a successful one means real data exposure -- treated as seriously as a flood
-        "NORMAL": 0
+        "SQL_INJECTION": 30,
+        "NORMAL": 0,
     }
     score += severity_weights.get(attack_type, 0)
-    
-    # 2. Volume / Persistence Multipliers (Max +20)
+
+    # 2. Volume / Persistence Signals (Max +25)
     if features_dict:
         pkt_rate = features_dict.get("pkt_rate", 0)
         if pkt_rate > 1000:
@@ -27,15 +27,31 @@ def calculate_risk_score(attack_type, confidence, features_dict=None):
             score += 10
         elif pkt_rate > 100:
             score += 5
-            
-        # Brute force relies on connection attempts, not just packet rate
-        failed_conns = features_dict.get("failed_conn_ratio", 0)
-        if attack_type == "BRUTE_FORCE" and failed_conns > 0.8:
-            score += 10
 
-        # Port scans spread packets across many ports rather than sending
-        # them fast, so pkt_rate rarely earns them the volume bonus above --
-        # port diversity is their actual "how big is this" signal instead.
+        # Log-based HTTP flood persistence
+        rps = features_dict.get("requests_per_second", 0)
+        if attack_type == "DDOS":
+            if rps >= 10:
+                score += 15
+            elif rps >= 3:
+                score += 8
+
+        # Brute force persistence (supports both packet failed_conn_ratio and log failure_ratio)
+        failed_ratio = max(
+            features_dict.get("failed_conn_ratio", 0),
+            features_dict.get("failure_ratio", 0),
+        )
+        attempts = max(
+            features_dict.get("attempt_count", 0),
+            features_dict.get("max_failure_streak", 0),
+        )
+        if attack_type == "BRUTE_FORCE":
+            if failed_ratio > 0.8 and (attempts >= 5 or features_dict.get("failed_conn_ratio", 0) > 0.8):
+                score += 15
+            elif failed_ratio > 0.6:
+                score += 8
+
+        # Port scan diversity
         if attack_type == "PORT_SCAN":
             dst_ports = features_dict.get("unique_dst_ports", 0)
             if dst_ports > 50:
@@ -45,10 +61,13 @@ def calculate_risk_score(attack_type, confidence, features_dict=None):
             elif dst_ports > 5:
                 score += 5
 
-    # Cap at 100
+        # SQL injection high-risk payload signals
+        if attack_type == "SQL_INJECTION":
+            if features_dict.get("sql_keyword_count", 0) >= 1 or features_dict.get("boolean_pattern_hit", 0) >= 1:
+                score += 10
+
     score = min(score, 100)
-    
-    # Determine string severity
+
     if score >= 90:
         severity = "CRITICAL"
     elif score >= 75:
@@ -57,5 +76,5 @@ def calculate_risk_score(attack_type, confidence, features_dict=None):
         severity = "MEDIUM"
     else:
         severity = "LOW"
-        
+
     return score, severity

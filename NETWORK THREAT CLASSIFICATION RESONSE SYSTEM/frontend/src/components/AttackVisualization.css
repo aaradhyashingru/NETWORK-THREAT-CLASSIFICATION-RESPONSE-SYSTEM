@@ -88,6 +88,16 @@
   position: relative;
 }
 
+.viz-link-caption {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
 .viz-key {
   position: absolute;
   top: 50%;

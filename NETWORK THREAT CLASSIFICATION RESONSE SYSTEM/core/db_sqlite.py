@@ -58,6 +58,8 @@ def get_conn():
 
 def init_db():
     with get_conn() as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
         conn.executescript(SCHEMA)
         # Add new columns if missing
         try:
@@ -126,9 +128,15 @@ def is_ip_blocked(ip):
 def expire_stale_blocks():
     now = time.time()
     with get_conn() as conn:
-        conn.execute(
-            "UPDATE blocked_ips SET active=0 WHERE active=1 AND expires_at<=?", (now,)
-        )
+        rows = conn.execute(
+            "SELECT ip FROM blocked_ips WHERE active=1 AND expires_at<=?", (now,)
+        ).fetchall()
+        expired_ips = [r["ip"] for r in rows]
+        if expired_ips:
+            conn.execute(
+                "UPDATE blocked_ips SET active=0 WHERE active=1 AND expires_at<=?", (now,)
+            )
+        return expired_ips
 
 def list_active_blocks():
     expire_stale_blocks()

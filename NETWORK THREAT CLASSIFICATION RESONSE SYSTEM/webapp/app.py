@@ -11,6 +11,8 @@ Run with:  python -m webapp.app
 """
 from collections import Counter
 import json
+import os
+import threading
 import time
 
 from flask import Flask, request, jsonify, session
@@ -24,17 +26,44 @@ app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
 
 VALID_ORDER_STATUSES = {"Placed", "Processing", "Shipped", "Delivered", "Cancelled"}
+_SENSITIVE_PARAM_KEYS = {"password", "confirm_password", "passwd", "pwd"}
+_LOG_ROTATE_LOCK = threading.Lock()
+
+
+class _BlockCache:
+    """Short-TTL (1s) thread-safe blocklist cache so TCP accept & before_request
+    checks do not open a new SQLite connection for every flood packet."""
+
+    def __init__(self, ttl_seconds=1.0):
+        self.ttl = ttl_seconds
+        self._lock = threading.Lock()
+        self._expires = {}  # ip -> (blocked_bool, checked_at)
+
+    def is_blocked(self, ip):
+        now = time.time()
+        with self._lock:
+            entry = self._expires.get(ip)
+            if entry and (now - entry[1]) < self.ttl:
+                return entry[0]
+        blocked = db.is_ip_blocked(ip)
+        with self._lock:
+            self._expires[ip] = (blocked, now)
+            if len(self._expires) > 2048:
+                cutoff = now - self.ttl
+                self._expires = {k: v for k, v in self._expires.items() if v[1] >= cutoff}
+        return blocked
+
+
+_block_cache = _BlockCache(ttl_seconds=1.0)
 
 
 class BlockingRequestHandler(WSGIRequestHandler):
     """Drops a blocked IP's connection immediately on accept, before any
-    HTTP parsing or Flask routing happens -- so a blocked attacker never
-    reaches the application layer at all, and can't cost the server any
-    per-request work beyond a single blocklist lookup."""
+    HTTP parsing or Flask routing happens."""
 
     def handle(self):
         ip = self.client_address[0]
-        if db.is_ip_blocked(ip):
+        if _block_cache.is_blocked(ip):
             try:
                 self.connection.close()
             except Exception:
@@ -63,24 +92,64 @@ def _param(name, default=""):
     return request.args.get(name, default)
 
 
+def _redact_params(params):
+    cleaned = {}
+    for k, v in (params or {}).items():
+        if str(k).lower() in _SENSITIVE_PARAM_KEYS:
+            cleaned[k] = "[REDACTED]"
+        else:
+            cleaned[k] = v
+    return cleaned
+
+
+def _rotate_access_log_if_needed():
+    path = config.ACCESS_LOG_PATH
+    try:
+        if path.exists() and path.stat().st_size >= config.ACCESS_LOG_MAX_BYTES:
+            bak2 = path.with_name(f"{path.name}.2")
+            bak1 = path.with_name(f"{path.name}.1")
+            if bak2.exists():
+                bak2.unlink()
+            if bak1.exists():
+                bak1.replace(bak2)
+            path.replace(bak1)
+    except OSError:
+        pass
+
+
 def write_access_log(ip, method, path, params, status):
     entry = {
         "ts": time.time(),
         "ip": ip,
         "method": method,
         "path": path,
-        "params": params,
+        "params": _redact_params(params),
         "status": status,
     }
-    with open(config.ACCESS_LOG_PATH, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry) + "\n")
+    with _LOG_ROTATE_LOCK:
+        _rotate_access_log_if_needed()
+        with open(config.ACCESS_LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry) + "\n")
 
 
 @app.before_request
 def block_and_log():
     ip = request.remote_addr
-    if db.is_ip_blocked(ip):
+    if _block_cache.is_blocked(ip):
         return jsonify({"error": "Forbidden: your IP has been blocked by NetGuard."}), 403
+
+    # Basic Origin-based CSRF protection for browser mutating requests
+    if request.method in ("POST", "PUT", "DELETE"):
+        origin = request.headers.get("Origin")
+        if origin:
+            allowed = {
+                config.SHOP_FRONTEND_ORIGIN,
+                f"http://127.0.0.1:{config.WEBAPP_PORT}",
+                f"http://localhost:{config.WEBAPP_PORT}",
+                "http://127.0.0.1:5174",
+            }
+            if origin not in allowed:
+                return jsonify({"error": "Forbidden: untrusted cross-origin request."}), 403
 
 
 @app.after_request

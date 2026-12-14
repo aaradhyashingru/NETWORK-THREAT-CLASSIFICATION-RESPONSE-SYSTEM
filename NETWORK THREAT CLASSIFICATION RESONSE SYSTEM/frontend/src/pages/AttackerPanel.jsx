@@ -219,7 +219,7 @@ export default function AttackerPanel() {
         {activeKind && (
           <div className="viz-panel">
             <AttackVisualization
-              kind={activeKind === 'brute_force' ? 'brute_force' : 'ddos'}
+              kind={activeKind}
               active={vizActive}
               attemptCount={activeKind === 'brute_force' ? attemptCount : undefined}
               attemptTotal={attackConfig?.brute_force?.attempts}

@@ -120,8 +120,14 @@ def expire_stale_blocks():
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE blocked_ips SET active=0 WHERE active=1 AND expires_at<=%s", (now,)
+                "SELECT ip FROM blocked_ips WHERE active=1 AND expires_at<=%s", (now,)
             )
+            expired_ips = [r[0] for r in cur.fetchall()]
+            if expired_ips:
+                cur.execute(
+                    "UPDATE blocked_ips SET active=0 WHERE active=1 AND expires_at<=%s", (now,)
+                )
+            return expired_ips
 
 def list_active_blocks():
     expire_stale_blocks()
