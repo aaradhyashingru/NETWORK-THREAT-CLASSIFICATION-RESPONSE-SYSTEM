@@ -52,7 +52,7 @@ def main(csv_path=None):
     meta[TARGET_CLASS.lower()] = {
         "algorithm": algo_name,
         "target_class": TARGET_CLASS,
-        "dataset": os.path.basename(csv_path) if csv_path else "CSE-CIC-IDS2018",
+        "dataset": os.path.basename(csv_path) if csv_path else "CIC-IDS2017 + CIC-DDoS2019",
         "metrics": metrics,
     }
     with open(metadata_path, "w") as f:

@@ -77,7 +77,7 @@ def train_and_evaluate(csv_path=None, aggregate_windows=False, backend="auto"):
     metadata["multiclass"] = {
         "algorithm": algo_name,
         "target_class": "MULTICLASS_ALL",
-        "dataset": os.path.basename(csv_path) if csv_path else "CSE-CIC-IDS2018",
+        "dataset": os.path.basename(csv_path) if csv_path else "CIC-IDS2017 + CIC-DDoS2019",
         "metrics": {
             "accuracy": float(acc),
             "precision": float(prec),

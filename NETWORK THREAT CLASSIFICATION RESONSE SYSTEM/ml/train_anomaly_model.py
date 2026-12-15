@@ -141,7 +141,7 @@ def train(csv_path=None):
     print(f"Autoencoder eval -> acc={ae_metrics['accuracy']:.4f}, f1={ae_metrics['f1']:.4f}")
 
     # Update metadata
-    dataset_name = os.path.basename(csv_path) if csv_path else "CSE-CIC-IDS2018 (NORMAL baseline)"
+    dataset_name = os.path.basename(csv_path) if csv_path else "CIC-IDS2017 + CIC-DDoS2019 (NORMAL baseline)"
     meta = {}
     if os.path.exists(METADATA_FILE):
         try:

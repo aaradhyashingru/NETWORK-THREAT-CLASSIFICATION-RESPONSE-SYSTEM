@@ -41,6 +41,7 @@ def _derive_missing_flow_features(df):
         dur_sec = np.maximum(dur_sec / 1_000_000.0, 0.001)
     else:
         dur_sec = np.maximum(dur_sec, 0.001)
+    df["flow_duration"] = dur_sec
 
     if "syn_count" in df.columns and "syn_rate" not in df.columns:
         df["syn_rate"] = pd.to_numeric(df["syn_count"], errors="coerce").fillna(0) / dur_sec

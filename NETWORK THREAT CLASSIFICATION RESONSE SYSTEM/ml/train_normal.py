@@ -47,7 +47,7 @@ def main():
     meta[TARGET_CLASS.lower()] = {
         "algorithm": "Random Forest",
         "target_class": TARGET_CLASS,
-        "dataset": "CSE-CIC-IDS2018",
+        "dataset": "CIC-IDS2017 + CIC-DDoS2019",
         "metrics": metrics
     }
     with open(metadata_path, "w") as f:

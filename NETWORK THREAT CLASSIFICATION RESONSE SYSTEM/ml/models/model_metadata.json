@@ -2,20 +2,20 @@
   "normal": {
     "algorithm": "Random Forest",
     "target_class": "NORMAL",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "accuracy": 0.9736311723211286,
+      "precision": 0.9736986080829336,
+      "recall": 0.9736311723211286,
+      "f1": 0.9735890595559857,
       "confusion_matrix": [
         [
-          50012,
-          0
+          10287,
+          158
         ],
         [
-          0,
-          9988
+          313,
+          7104
         ]
       ]
     }
@@ -23,41 +23,20 @@
   "ddos": {
     "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
     "target_class": "DDOS",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "accuracy": 0.9905385735080058,
+      "precision": 0.9908190488839197,
+      "recall": 0.9905385735080058,
+      "f1": 0.9906087736216154,
       "confusion_matrix": [
         [
-          49969,
-          0
+          14707,
+          142
         ],
         [
-          0,
-          10031
-        ]
-      ]
-    }
-  },
-  "bruteforce": {
-    "algorithm": "Random Forest",
-    "target_class": "BRUTE_FORCE",
-    "dataset": "CSE-CIC-IDS2018",
-    "metrics": {
-      "accuracy": 0.9973087274125336,
-      "precision": 0.9973111794857081,
-      "recall": 0.9973087274125336,
-      "f1": 0.9973046931565589,
-      "confusion_matrix": [
-        [
-          2008,
-          1
-        ],
-        [
-          6,
-          586
+          27,
+          2986
         ]
       ]
     }
@@ -65,20 +44,20 @@
   "syn_flood": {
     "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
     "target_class": "SYN_FLOOD",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "accuracy": 0.9998880304557161,
+      "precision": 0.9998880452880837,
+      "recall": 0.9998880304557161,
+      "f1": 0.9998880139163966,
       "confusion_matrix": [
         [
-          50035,
+          15096,
           0
         ],
         [
-          0,
-          9965
+          2,
+          2764
         ]
       ]
     }
@@ -86,7 +65,7 @@
   "icmp_flood": {
     "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
     "target_class": "ICMP_FLOOD",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
       "accuracy": 1.0,
       "precision": 1.0,
@@ -94,12 +73,12 @@
       "f1": 1.0,
       "confusion_matrix": [
         [
-          50015,
+          16276,
           0
         ],
         [
           0,
-          9985
+          1586
         ]
       ]
     }
@@ -107,7 +86,7 @@
   "port_scan": {
     "algorithm": "Random Forest",
     "target_class": "PORT_SCAN",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
       "accuracy": 1.0,
       "precision": 1.0,
@@ -115,12 +94,12 @@
       "f1": 1.0,
       "confusion_matrix": [
         [
-          49902,
+          17609,
           0
         ],
         [
           0,
-          10098
+          253
         ]
       ]
     }
@@ -128,51 +107,43 @@
   "multiclass": {
     "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
     "target_class": "MULTICLASS_ALL",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "accuracy": 0.9721195834732953,
+      "precision": 0.9739305969316977,
+      "recall": 0.9721195834732953,
+      "f1": 0.9722642139553886,
       "confusion_matrix": [
         [
-          10000,
+          2753,
           0,
           0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          10000,
-          0,
-          0,
+          13,
           0,
           0
         ],
         [
           0,
+          2972,
           0,
-          10000,
-          0,
+          28,
           0,
           0
         ],
         [
           0,
           0,
+          1600,
           0,
-          10000,
           0,
           0
         ],
         [
+          304,
+          151,
           0,
+          6940,
           0,
-          0,
-          0,
-          10000,
           0
         ],
         [
@@ -180,8 +151,16 @@
           0,
           0,
           0,
+          268,
+          0
+        ],
+        [
           0,
-          10000
+          0,
+          0,
+          2,
+          0,
+          2831
         ]
       ],
       "classes": [
@@ -197,20 +176,20 @@
   "brute_force": {
     "algorithm": "Random Forest",
     "target_class": "BRUTE_FORCE",
-    "dataset": "CSE-CIC-IDS2018",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0,
+      "accuracy": 0.9846601724330982,
+      "precision": 0.9849435296605155,
+      "recall": 0.9846601724330982,
+      "f1": 0.9847573235674025,
       "confusion_matrix": [
         [
-          50067,
-          0
+          14853,
+          182
         ],
         [
-          0,
-          9933
+          92,
+          2735
         ]
       ]
     }
@@ -218,29 +197,29 @@
   "anomaly_iforest": {
     "algorithm": "Isolation Forest (Unsupervised Zero-Day)",
     "target_class": "UNKNOWN_ANOMALY",
-    "dataset": "CSE-CIC-IDS2018 (NORMAL baseline)",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019 (NORMAL baseline)",
     "metrics": {
-      "accuracy": 0.98825,
-      "precision": 0.9770395701025891,
-      "recall": 1.0,
-      "f1": 0.9883864591055103
+      "accuracy": 0.5975659229208925,
+      "precision": 0.9115801483171706,
+      "recall": 0.2160919540229885,
+      "f1": 0.3493659816353301
     }
   },
   "autoencoder": {
     "algorithm": "Neural Autoencoder (MLPRegressor 16-6-16)",
     "target_class": "UNKNOWN_ANOMALY",
-    "dataset": "CSE-CIC-IDS2018 (NORMAL baseline)",
+    "dataset": "CIC-IDS2017 + CIC-DDoS2019 (NORMAL baseline)",
     "metrics": {
-      "accuracy": 0.86555,
+      "accuracy": 0.6085192697768763,
       "precision": 1.0,
-      "recall": 0.7311,
-      "f1": 0.8446652417537982
+      "recall": 0.21703853955375255,
+      "f1": 0.3566666666666667
     }
   },
   "login_behavior": {
     "algorithm": "Gradient Boosting (HistGradientBoostingClassifier)",
     "target_class": "BRUTE_FORCE",
-    "dataset": "Synthetic Login Sessions",
+    "dataset": "login_sessions_combined.csv",
     "metrics": {
       "accuracy": 1.0,
       "precision": 1.0,
@@ -262,12 +241,12 @@
   "sqli": {
     "algorithm": "Hybrid Char-TFIDF + Lexical Stats Ensemble (LR + RF)",
     "target_class": "SQL_INJECTION",
-    "dataset": "Synthetic + Obfuscated SQLi Corpus",
+    "dataset": "sqli_combined.csv",
     "metrics": {
-      "accuracy": 1.0,
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1": 1.0
+      "accuracy": 0.9954434993924666,
+      "precision": 0.9954576336441359,
+      "recall": 0.9954434993924666,
+      "f1": 0.9954382374856741
     }
   },
   "temporal_sequence": {
