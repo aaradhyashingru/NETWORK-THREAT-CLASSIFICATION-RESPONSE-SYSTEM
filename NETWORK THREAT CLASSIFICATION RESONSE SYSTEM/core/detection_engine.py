@@ -116,6 +116,15 @@ class DetectionEngine:
         if not self.scaler:
             return "NORMAL", 1.0, "no_model_fallback"
 
+        # Reply-only traffic filter: a server answering incoming attacks sends
+        # ACKs/RSTs/SYN-ACKs with virtually zero initiated bare SYNs and zero ICMP.
+        pkt_count = features_dict.get("pkt_count", 0) or 0
+        syn_count = features_dict.get("syn_count", 0) or 0
+        ack_count = features_dict.get("ack_count", 0) or 0
+        icmp_count = features_dict.get("icmp_count", 0) or 0
+        if pkt_count > 0 and icmp_count == 0 and ack_count > 0 and syn_count < max(1.0, pkt_count * 0.05):
+            return "NORMAL", 0.99, "reply_traffic_filter"
+
         vector = dict_to_vector(features_dict)
         vec_df = pd.DataFrame([vector], columns=FEATURE_ORDER)
         scaled_vec = self.scaler.transform(vec_df)
@@ -137,6 +146,14 @@ class DetectionEngine:
             best_idx = int(np.argmax(mc_probs))
             mc_label = str(self.multiclass_model.classes_[best_idx])
             mc_conf = float(mc_probs[best_idx])
+            unique_ports = features_dict.get("unique_dst_ports", 0) or 0
+            # Guard against classifying single-port traffic as PORT_SCAN or completed-handshake floods as SYN_FLOOD
+            if mc_label == "PORT_SCAN" and unique_ports <= 5:
+                mc_label = "NORMAL"
+            if mc_label == "ICMP_FLOOD" and icmp_count == 0:
+                mc_label = "NORMAL"
+            if mc_label == "SYN_FLOOD" and syn_count <= pkt_count * 0.5:
+                mc_label = "NORMAL"
             if mc_label != "NORMAL" and mc_conf >= 0.75:
                 return mc_label, mc_conf, "multiclass_model"
 
@@ -152,6 +169,11 @@ class DetectionEngine:
                     return model_name, attack_prob, f"{model_name.lower()}_model"
 
         # Phase 1 + Phase 3: Zero-Day Anomaly Fallback (IsolationForest + Autoencoder)
+        # Skip anomaly fallback for modest, normal-port HTTP interaction windows
+        # (e.g., 15 brute-force or 12 SQLi requests handled by log_sensor.py)
+        if pkt_count < 300 and (features_dict.get("unique_dst_ports", 0) or 0) <= 5 and icmp_count == 0 and syn_count <= pkt_count * 0.5:
+            return "NORMAL", normal_prob if normal_prob > 0 else 0.95, "normal_model"
+
         is_anom, anom_conf, anom_name = self._check_anomaly(scaled_vec)
         if is_anom:
             return "UNKNOWN_ANOMALY", anom_conf, anom_name

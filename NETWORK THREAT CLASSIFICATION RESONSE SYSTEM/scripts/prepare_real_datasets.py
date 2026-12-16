@@ -56,7 +56,7 @@ def _window_portscan_flows(portscan_df, rng):
         rst_sum = float(chunk["rst_count"].sum())
         uports = float(chunk["dst_port"].nunique() if "dst_port" in chunk.columns else len(chunk))
         uports = max(uports, min(float(len(chunk)), 12.0))
-        dur = 5.0
+        dur = float(rng.uniform(0.5, 10.0))
         rows.append({
             "flow_duration": dur,
             "pkt_count": pkt_sum,
@@ -86,10 +86,58 @@ def _window_portscan_flows(portscan_df, rng):
     return pd.DataFrame(rows)
 
 
+def _window_attack_flows(flow_df, label_str, mapped_label, rng, max_windows=2500, min_chunk=15, max_chunk=200):
+    """Aggregate real CIC flows into multi-flow windows (matching packet_sensor.py)."""
+    rows = []
+    idx = 0
+    n = len(flow_df)
+    while idx < n and len(rows) < max_windows:
+        win_size = int(rng.integers(min_chunk, max_chunk))
+        chunk = flow_df.iloc[idx : idx + win_size]
+        idx += win_size
+        if chunk.empty:
+            continue
+        pkt_sum = float(max(chunk["pkt_count"].sum(), len(chunk)))
+        bytes_sum = float(max(chunk["bytes_count"].sum(), pkt_sum * 40))
+        syn_sum = float(chunk["syn_count"].sum())
+        if mapped_label == "SYN_FLOOD":
+            syn_sum = max(syn_sum, pkt_sum * 0.8)
+        ack_sum = float(chunk["ack_count"].sum())
+        rst_sum = float(chunk["rst_count"].sum())
+        dur = float(rng.uniform(1.0, 10.0))
+        rows.append({
+            "flow_duration": dur,
+            "pkt_count": pkt_sum,
+            "pkt_rate": pkt_sum / dur,
+            "bytes_count": bytes_sum,
+            "byte_rate": bytes_sum / dur,
+            "avg_pkt_size": bytes_sum / max(pkt_sum, 1.0),
+            "pkt_size_std": float(chunk["pkt_size_std"].mean() or 0.0),
+            "syn_count": syn_sum,
+            "syn_rate": syn_sum / dur,
+            "ack_count": ack_sum,
+            "ack_rate": ack_sum / dur,
+            "syn_ack_ratio": (syn_sum / ack_sum) if ack_sum > 0 else syn_sum,
+            "rst_count": rst_sum,
+            "tcp_pkt_rate": pkt_sum / dur,
+            "icmp_count": 0.0,
+            "icmp_rate": 0.0,
+            "icmp_byte_rate": 0.0,
+            "unique_dst_ports": 1.0,
+            "dst_port_rate": 1.0 / dur,
+            "unique_dst_ips": 1.0,
+            "conn_attempt_count": syn_sum,
+            "failed_conn_ratio": min(rst_sum / max(syn_sum, 1.0), 1.0),
+            "Label": label_str,
+            "Mapped_Label": mapped_label,
+        })
+    return pd.DataFrame(rows)
+
+
 def _generate_icmp_flood_rows(n=8000, rng=None):
     """Calibrated ICMP flood flows (CIC-IDS2017/Syn_sample lack an ICMP day)."""
     pkt_count = rng.integers(80, 4000, size=n).astype(float)
-    dur = np.full(n, 5.0)
+    dur = rng.uniform(0.5, 10.0, size=n)
     pkt_size = rng.normal(74.0, 12.0, size=n).clip(42.0, 128.0)
     bytes_count = pkt_count * pkt_size
     return pd.DataFrame({
@@ -127,8 +175,12 @@ def prepare_packet_dataset():
     ddos_csv = os.path.join(CIC17_DIR, "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv")
     if os.path.exists(ddos_csv):
         df = _load_and_clean_cic(ddos_csv)
-        parts.append(df[df["Mapped_Label"] == "DDOS"].sample(n=min(15000, (df["Mapped_Label"] == "DDOS").sum()), random_state=42))
-        parts.append(df[df["Mapped_Label"] == "NORMAL"].sample(n=min(12000, (df["Mapped_Label"] == "NORMAL").sum()), random_state=42))
+        ddos_df = df[df["Mapped_Label"] == "DDOS"]
+        norm_ddos = df[df["Mapped_Label"] == "NORMAL"]
+        parts.append(ddos_df.sample(n=min(12500, len(ddos_df)), random_state=42))
+        parts.append(_window_attack_flows(ddos_df, "DDoS", "DDOS", rng, max_windows=2500, min_chunk=40, max_chunk=300))
+        parts.append(norm_ddos.sample(n=min(10000, len(norm_ddos)), random_state=42))
+        parts.append(_window_attack_flows(norm_ddos, "BENIGN", "NORMAL", rng, max_windows=2000, min_chunk=2, max_chunk=15))
 
     ps_csv = os.path.join(CIC17_DIR, "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv")
     if os.path.exists(ps_csv):
@@ -148,7 +200,8 @@ def prepare_packet_dataset():
     if os.path.exists(syn_csv):
         df = _load_and_clean_cic(syn_csv)
         syn = df[df["Mapped_Label"] == "SYN_FLOOD"]
-        parts.append(syn.sample(n=min(15000, len(syn)), random_state=42))
+        parts.append(syn.sample(n=min(12500, len(syn)), random_state=42))
+        parts.append(_window_attack_flows(syn, "Syn", "SYN_FLOOD", rng, max_windows=2500, min_chunk=60, max_chunk=400))
 
     parts.append(_generate_icmp_flood_rows(n=8000, rng=rng))
 
