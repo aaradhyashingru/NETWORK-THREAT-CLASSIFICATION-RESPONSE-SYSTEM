@@ -1,6 +1,6 @@
 """Trains unsupervised zero-day anomaly detectors exclusively on NORMAL traffic:
-  1. Phase 1: IsolationForest (ml/models/anomaly_model.joblib)
-  2. Phase 3: Neural Autoencoder via MLPRegressor reconstruction error
+  1. IsolationForest (ml/models/anomaly_model.joblib)
+  2. Neural Autoencoder via MLPRegressor reconstruction error
      (ml/models/autoencoder_model.joblib)
   3. Baseline feature statistics (ml/models/normal_baseline.json) for
      dynamic per-prediction feature attribution in core/explainability.py.
@@ -86,7 +86,7 @@ def train(csv_path=None):
         X_eval_s = X_norm_val_s
         y_eval = np.zeros(len(X_norm_val_s), dtype=int)
 
-    # --- Phase 1: IsolationForest ---
+    # --- IsolationForest ---
     print("Training IsolationForest on NORMAL traffic...")
     iforest = IsolationForest(
         n_estimators=150,
@@ -108,7 +108,7 @@ def train(csv_path=None):
     }
     print(f"IsolationForest eval -> acc={if_metrics['accuracy']:.4f}, f1={if_metrics['f1']:.4f}")
 
-    # --- Phase 3: Neural Autoencoder (MLPRegressor bottleneck) ---
+    # --- Neural Autoencoder (MLPRegressor bottleneck) ---
     print("Training Neural Autoencoder (MLPRegressor 16->6->16) on NORMAL traffic...")
     ae = MLPRegressor(
         hidden_layer_sizes=(16, 6, 16),

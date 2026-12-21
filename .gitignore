@@ -1,4 +1,18 @@
 # ============================================================
+# Local Tooling & Workspace Metadata
+# ============================================================
+/.agent/
+/.agents/
+/.gemini/
+/.gsd/
+/adapters/
+/scripts/
+/GSD-STYLE.md
+/PROJECT_RULES.md
+/model_capabilities.yaml
+/VERSION
+
+# ============================================================
 # Secrets, Credentials & Environment Config
 # ============================================================
 .env

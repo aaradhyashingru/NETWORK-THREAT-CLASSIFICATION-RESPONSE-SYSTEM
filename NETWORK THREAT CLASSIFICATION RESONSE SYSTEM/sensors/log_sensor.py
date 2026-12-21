@@ -153,7 +153,7 @@ def _check_login_behavior(entry):
             )
             flagged = True
 
-    # Phase 3: Temporal Sequence Model catches low-and-slow stealth attacks
+    # Temporal Sequence Model catches low-and-slow stealth attacks
     if not flagged and _sequence_bundle is not None and len(history) >= 5:
         seq_model = _sequence_bundle["model"]
         sfeats = sequence_features_from_events(history)

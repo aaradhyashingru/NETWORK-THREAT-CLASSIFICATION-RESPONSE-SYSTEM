@@ -13,8 +13,8 @@ class DetectionEngine:
         self.models = {}
         self.scaler = None
         self.multiclass_model = None
-        self.anomaly_model = None       # Phase 1: IsolationForest
-        self.autoencoder_bundle = None  # Phase 3: Neural Autoencoder (MLPRegressor)
+        self.anomaly_model = None       # IsolationForest anomaly detector
+        self.autoencoder_bundle = None  # Neural Autoencoder (MLPRegressor)
         self.model = None               # Legacy alias for compatibility
         self.load_models()
 
@@ -70,7 +70,7 @@ class DetectionEngine:
         return "DDOS"
 
     def _check_anomaly(self, scaled_vec):
-        """Phase 1 (IsolationForest) + Phase 3 (Autoencoder) zero-day check."""
+        """Run IsolationForest and Autoencoder zero-day anomaly checks."""
         if_anomaly = False
         ae_anomaly = False
         scores = []
@@ -140,7 +140,7 @@ class DetectionEngine:
             if normal_prob > 0.9:
                 return "NORMAL", normal_prob, "normal_model"
 
-        # Phase 2: Unified Multiclass Gradient-Boosted Ensemble
+        # Unified Multiclass Gradient-Boosted Ensemble
         if self.multiclass_model is not None:
             mc_probs = self.multiclass_model.predict_proba(scaled_vec)[0]
             best_idx = int(np.argmax(mc_probs))
@@ -168,7 +168,7 @@ class DetectionEngine:
                 if attack_prob > 0.5:
                     return model_name, attack_prob, f"{model_name.lower()}_model"
 
-        # Phase 1 + Phase 3: Zero-Day Anomaly Fallback (IsolationForest + Autoencoder)
+        # Zero-Day Anomaly Fallback (IsolationForest + Autoencoder)
         # Skip anomaly fallback for modest, normal-port HTTP interaction windows
         # (e.g., 15 brute-force or 12 SQLi requests handled by log_sensor.py)
         if pkt_count < 300 and (features_dict.get("unique_dst_ports", 0) or 0) <= 5 and icmp_count == 0 and syn_count <= pkt_count * 0.5:

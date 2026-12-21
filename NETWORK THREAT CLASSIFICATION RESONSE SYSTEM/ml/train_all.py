@@ -1,4 +1,4 @@
-"""Trains the full NetGuard AI suite across Phases 1, 2, and 3."""
+"""Trains the full NetGuard AI model suite."""
 import os
 import subprocess
 import sys

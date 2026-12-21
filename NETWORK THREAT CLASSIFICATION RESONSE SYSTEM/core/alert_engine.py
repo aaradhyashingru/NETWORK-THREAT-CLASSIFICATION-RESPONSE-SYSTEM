@@ -35,7 +35,7 @@ def raise_alert(source, attack_type, src_ip, detail="", features_dict=None, scal
     if model_match:
         model_name = model_match.group(1)
 
-    # Phase 2: Calculate explicit Risk Score instead of arbitrary confidence thresholds
+    # Calculate explicit Risk Score instead of arbitrary confidence thresholds
     risk_score, severity = calculate_risk_score(attack_type, confidence, features_dict)
 
     # Check for active simulated attack overrides from UI
